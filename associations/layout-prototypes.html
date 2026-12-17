@@ -1,0 +1,1007 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f4f1" />
+    <title>Ассоциации · прототипы игрового экрана</title>
+    <script>
+      (function () {
+        var t = null;
+        try {
+          t = localStorage.getItem("games_theme_v1");
+        } catch (e) {}
+        if (t !== "dark" && t !== "light") {
+          t =
+            window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        }
+        document.documentElement.setAttribute("data-theme", t);
+      })();
+    </script>
+    <link rel="stylesheet" href="../shared/theme.css" />
+    <style>
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Rubik", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      .proto-page {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 16px;
+      }
+
+      .proto-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+
+      .proto-head h1 {
+        margin: 0;
+        font-size: 20px;
+        letter-spacing: -0.02em;
+      }
+
+      .proto-head .spacer {
+        flex: 1;
+      }
+
+      .proto-tabs {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+      }
+
+      .tab-btn {
+        min-height: 38px;
+        padding: 6px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .tab-btn.active {
+        border-color: var(--text);
+        background: var(--accent-soft);
+      }
+
+      .variant {
+        display: none;
+      }
+
+      .variant.active {
+        display: block;
+      }
+
+      .variant-note {
+        margin: 0 0 12px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.45;
+      }
+
+      .variant-note b {
+        color: var(--text);
+      }
+
+      .frame {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--card);
+        overflow: hidden;
+      }
+
+      .frame.phone {
+        width: min(460px, 100%);
+        margin: 0 auto;
+      }
+
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--line);
+        background: var(--card);
+      }
+
+      .bar .code {
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+      }
+
+      .bar .spacer {
+        flex: 1;
+      }
+
+      .pad {
+        padding: 14px;
+      }
+
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .score-strip {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .score-chip,
+      .meta-chip {
+        padding: 8px 10px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface);
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .score-chip {
+        flex: 1 1 120px;
+      }
+
+      .meta-chip {
+        flex: 1 1 100px;
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 400;
+      }
+
+      .secret {
+        padding: 18px 14px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+        text-align: center;
+      }
+
+      .secret small {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      .secret b {
+        font-size: clamp(24px, 5vw, 36px);
+        overflow-wrap: anywhere;
+      }
+
+      .turn {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+      }
+
+      .turn .text {
+        flex: 1;
+        min-width: 0;
+        font-size: 14px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+
+      .timer-chip {
+        flex: 0 0 auto;
+        min-width: 58px;
+        padding: 5px 8px;
+        border-radius: 8px;
+        background: var(--accent-soft);
+        font-size: 14px;
+        font-weight: 700;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .timer-chip.urgent {
+        background: var(--danger);
+        color: #ffffff;
+      }
+
+      .action-box {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+      }
+
+      .action-row {
+        display: flex;
+        gap: 8px;
+      }
+
+      .action-row input {
+        flex: 1;
+        min-width: 0;
+        height: 46px;
+        font-size: 16px;
+      }
+
+      .action-row .btn {
+        height: 46px;
+      }
+
+      .host-row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .host-row .btn {
+        flex: 1 1 110px;
+      }
+
+      .action-hint {
+        margin: 0;
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+
+      .players {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .team-card {
+        padding: 8px 10px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface);
+      }
+
+      .team-card h4 {
+        margin: 0 0 6px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      .player {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 0;
+        font-size: 13px;
+      }
+
+      .player .role {
+        width: 58px;
+        flex: 0 0 auto;
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .player .name {
+        flex: 1;
+        min-width: 0;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+
+      .player.me .name {
+        color: var(--text);
+      }
+
+      .player .me-mark {
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 400;
+      }
+
+      .player .host-mark {
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 400;
+      }
+
+      .host-card {
+        padding: 10px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+      }
+
+      .host-card h4 {
+        margin: 0 0 8px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      .host-card .host-row .btn {
+        flex: 1 1 100%;
+      }
+
+      .history {
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+      }
+
+      .history h3 {
+        margin-bottom: 8px;
+      }
+
+      .hist-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 6px;
+        margin-top: 6px;
+        padding: 7px 9px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+        font-size: 13px;
+        line-height: 1.35;
+      }
+
+      .hist-meta {
+        color: var(--muted);
+        font-size: 11.5px;
+      }
+
+      .hist-text {
+        font-weight: 600;
+      }
+
+      /* A. Две колонки */
+      .grid-a {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 260px;
+        gap: 12px;
+        align-items: start;
+      }
+
+      /* B. Один столбец и пульт снизу */
+      .frame-b {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .b-body {
+        width: min(680px, 100%);
+        margin: 0 auto;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        flex: 1;
+      }
+
+      .b-score {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .b-players {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .player-chip {
+        padding: 5px 8px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--surface);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      .player-chip b {
+        font-weight: 600;
+      }
+
+      .dock {
+        position: sticky;
+        bottom: 0;
+        padding: 12px 14px;
+        border-top: 1px solid var(--line);
+        background: var(--card);
+      }
+
+      .dock-inner {
+        width: min(680px, 100%);
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .dock-buttons {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .dock-buttons .btn {
+        flex: 1 1 110px;
+      }
+
+      /* C. Командная доска */
+      .grid-c {
+        display: grid;
+        grid-template-columns: 190px minmax(0, 1fr) 190px;
+        gap: 12px;
+        align-items: start;
+      }
+
+      .team-side {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+      }
+
+      .team-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .team-head span {
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+      }
+
+      .team-head b {
+        font-size: 26px;
+        line-height: 1;
+      }
+
+      .team-score-line {
+        margin: 2px 0 6px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .c-center {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .c-topline {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      /* D. Компактный экран */
+      .d-top {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .d-top .turn-text {
+        flex: 1;
+        min-width: 0;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .d-score {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        padding: 8px 10px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface);
+        font-size: 15px;
+        font-weight: 700;
+      }
+
+      .d-score span {
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 500;
+      }
+
+      .d-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .d-actions .btn {
+        width: 100%;
+      }
+
+      .d-links {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .d-links .btn {
+        flex: 1 1 100px;
+      }
+
+      .d-history {
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      @media (max-width: 859px) {
+        .grid-a,
+        .grid-c {
+          grid-template-columns: 1fr;
+        }
+
+        .grid-c .team-side {
+          order: 2;
+        }
+
+        .grid-c .c-center {
+          order: 1;
+        }
+      }
+
+      @media (max-width: 520px) {
+        .proto-page {
+          padding: 10px;
+        }
+
+        .action-row {
+          flex-wrap: wrap;
+        }
+
+        .action-row .btn {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto-page">
+      <div class="proto-head">
+        <h1>Ассоциации · варианты игрового экрана</h1>
+        <div class="spacer"></div>
+        <button class="theme-btn" type="button">🌙</button>
+      </div>
+
+      <div class="proto-tabs">
+        <button class="tab-btn active" type="button" data-tab="a">A · Две колонки</button>
+        <button class="tab-btn" type="button" data-tab="b">
+          B · Один столбец и пульт снизу
+        </button>
+        <button class="tab-btn" type="button" data-tab="c">C · Командная доска</button>
+        <button class="tab-btn" type="button" data-tab="d">D · Компактный экран</button>
+      </div>
+
+      <!-- A -->
+      <section class="variant active" data-variant="a">
+        <p class="variant-note">
+          <b>A. Две колонки.</b> Основное действие слева, игроки и права хоста справа.
+          Знакомо по текущей версии. На телефоне правая колонка уходит вниз.
+        </p>
+        <div class="frame">
+          <div class="bar">
+            <span class="code">ABCD</span>
+            <button class="btn tiny" type="button">Ссылка</button>
+            <span class="status" data-state="online">онлайн · 4</span>
+            <span class="spacer"></span>
+            <button class="theme-btn" type="button">🌙</button>
+            <button class="btn tiny ghost" type="button">Выйти</button>
+          </div>
+          <div class="pad">
+            <div class="grid-a">
+              <main class="stack">
+                <div class="score-strip">
+                  <div class="score-chip">Команда 1: 2</div>
+                  <div class="score-chip">Команда 2: 1</div>
+                  <div class="meta-chip">Слово №7</div>
+                </div>
+
+                <div class="secret">
+                  <small>Секретное слово</small>
+                  <b>Гималаи</b>
+                </div>
+
+                <div class="turn">
+                  <div class="text">
+                    Ход Команды 1 · мастер Аня: ждём ассоциацию.
+                  </div>
+                  <div class="timer-chip">42с</div>
+                </div>
+
+                <div class="action-box">
+                  <div class="action-row">
+                    <input value="" placeholder="Одно слово, без имён" />
+                    <button class="btn primary" type="button">Отправить</button>
+                  </div>
+                  <div class="host-row">
+                    <button class="btn danger" type="button">Нарушение</button>
+                    <button class="btn" type="button">Засчитать</button>
+                    <button class="btn" type="button">Сменить слово</button>
+                  </div>
+                  <p class="action-hint">
+                    Нарушение заменит слово. Ход останется у этой команды.
+                  </p>
+                </div>
+
+                <div class="history">
+                  <h3>История слова</h3>
+                  <div class="hist-row">
+                    <span class="hist-meta">Команда 1 · мастер · Аня:</span>
+                    <span class="hist-text">Горы</span>
+                  </div>
+                  <div class="hist-row">
+                    <span class="hist-meta">Команда 1 · союзник · Игорь:</span>
+                    <span class="hist-text">Кавказ</span>
+                  </div>
+                  <div class="hist-row">
+                    <span class="hist-meta">Команда 2 · мастер · Олег:</span>
+                    <span class="hist-text">Непал</span>
+                  </div>
+                </div>
+              </main>
+
+              <aside class="stack">
+                <div class="players">
+                  <div class="team-card">
+                    <h4>Команда 1</h4>
+                    <div class="player me">
+                      <span class="role">мастер</span>
+                      <span class="name">Аня <span class="me-mark">(вы)</span></span>
+                      <span class="host-mark">хост</span>
+                    </div>
+                    <div class="player">
+                      <span class="role">союзник</span>
+                      <span class="name">Игорь</span>
+                    </div>
+                  </div>
+                  <div class="team-card">
+                    <h4>Команда 2</h4>
+                    <div class="player">
+                      <span class="role">мастер</span>
+                      <span class="name">Олег</span>
+                    </div>
+                    <div class="player">
+                      <span class="role">союзник</span>
+                      <span class="name">Маша</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="host-card">
+                  <h4>Хост</h4>
+                  <div class="host-row">
+                    <button class="btn tiny" type="button">Пауза</button>
+                    <button class="btn tiny" type="button">В лобби</button>
+                    <button class="btn tiny" type="button">Освободить место</button>
+                    <button class="btn tiny" type="button">Сделать хостом</button>
+                    <button class="btn tiny danger" type="button">Кикнуть</button>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- B -->
+      <section class="variant" data-variant="b">
+        <p class="variant-note">
+          <b>B. Один столбец и пульт снизу.</b> Всё по центру. Кнопки и поле ввода
+          закреплены внизу, под большим пальцем. Игроки показаны строкой чипов.
+        </p>
+        <div class="frame frame-b">
+          <div class="bar">
+            <span class="code">ABCD</span>
+            <button class="btn tiny" type="button">Ссылка</button>
+            <span class="status" data-state="online">онлайн · 4</span>
+            <span class="spacer"></span>
+            <button class="theme-btn" type="button">🌙</button>
+            <button class="btn tiny ghost" type="button">Выйти</button>
+          </div>
+
+          <div class="b-body">
+            <div class="b-score">
+              <div class="score-chip">Команда 1: 2</div>
+              <div class="score-chip">Команда 2: 1</div>
+              <div class="meta-chip">Слово №7</div>
+            </div>
+
+            <div class="turn">
+              <div class="text">
+                Ход Команды 1 · мастер Аня: ждём ассоциацию.
+              </div>
+              <div class="timer-chip">42с</div>
+            </div>
+
+            <div class="secret">
+              <small>Секретное слово</small>
+              <b>Гималаи</b>
+            </div>
+
+            <div class="b-players">
+              <span class="player-chip"><b>К1 · мастер:</b> Аня (вы)</span>
+              <span class="player-chip"><b>К1 · союзник:</b> Игорь</span>
+              <span class="player-chip"><b>К2 · мастер:</b> Олег</span>
+              <span class="player-chip"><b>К2 · союзник:</b> Маша</span>
+            </div>
+
+            <div class="history">
+              <h3>История слова</h3>
+              <div class="hist-row">
+                <span class="hist-meta">Команда 1 · мастер · Аня:</span>
+                <span class="hist-text">Горы</span>
+              </div>
+              <div class="hist-row">
+                <span class="hist-meta">Команда 1 · союзник · Игорь:</span>
+                <span class="hist-text">Кавказ</span>
+              </div>
+              <div class="hist-row">
+                <span class="hist-meta">Команда 2 · мастер · Олег:</span>
+                <span class="hist-text">Непал</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="dock">
+            <div class="dock-inner">
+              <div class="action-row">
+                <input value="" placeholder="Одно слово, без имён" />
+                <button class="btn primary" type="button">Отправить</button>
+              </div>
+              <div class="dock-buttons">
+                <button class="btn danger" type="button">Нарушение</button>
+                <button class="btn" type="button">Засчитать</button>
+                <button class="btn" type="button">Сменить слово</button>
+                <button class="btn" type="button">Пауза</button>
+                <button class="btn" type="button">В лобби</button>
+              </div>
+              <p class="action-hint">
+                Нарушение заменит слово. Ход останется у этой команды.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- C -->
+      <section class="variant" data-variant="c">
+        <p class="variant-note">
+          <b>C. Командная доска.</b> Команды по бокам, ход и кнопки в центре. Сразу
+          видно, кто в какой команде и у кого сколько очков.
+        </p>
+        <div class="frame">
+          <div class="bar">
+            <span class="code">ABCD</span>
+            <button class="btn tiny" type="button">Ссылка</button>
+            <span class="status" data-state="online">онлайн · 4</span>
+            <span class="spacer"></span>
+            <button class="btn tiny" type="button">Пауза</button>
+            <button class="btn tiny" type="button">В лобби</button>
+            <button class="theme-btn" type="button">🌙</button>
+            <button class="btn tiny ghost" type="button">Выйти</button>
+          </div>
+          <div class="pad">
+            <div class="grid-c">
+              <aside class="team-side">
+                <div class="team-head">
+                  <span>Команда 1</span>
+                  <b>2</b>
+                </div>
+                <div class="team-score-line">мастер и союзник</div>
+                <div class="player me">
+                  <span class="role">мастер</span>
+                  <span class="name">Аня <span class="me-mark">(вы)</span></span>
+                </div>
+                <div class="player">
+                  <span class="role">союзник</span>
+                  <span class="name">Игорь</span>
+                </div>
+                <div class="host-row">
+                  <button class="btn tiny danger" type="button">Кикнуть</button>
+                </div>
+              </aside>
+
+              <main class="c-center">
+                <div class="c-topline">
+                  <span>Слово №7</span>
+                  <span>Ход Команды 1</span>
+                </div>
+
+                <div class="secret">
+                  <small>Секретное слово</small>
+                  <b>Гималаи</b>
+                </div>
+
+                <div class="turn">
+                  <div class="text">Мастер Аня: ждём ассоциацию.</div>
+                  <div class="timer-chip">42с</div>
+                </div>
+
+                <div class="action-box">
+                  <div class="action-row">
+                    <input value="" placeholder="Одно слово, без имён" />
+                    <button class="btn primary" type="button">Отправить</button>
+                  </div>
+                  <div class="host-row">
+                    <button class="btn danger" type="button">Нарушение</button>
+                    <button class="btn" type="button">Засчитать</button>
+                    <button class="btn" type="button">Сменить слово</button>
+                  </div>
+                  <p class="action-hint">
+                    Нарушение заменит слово. Ход останется у этой команды.
+                  </p>
+                </div>
+
+                <div class="history">
+                  <h3>История слова</h3>
+                  <div class="hist-row">
+                    <span class="hist-meta">Команда 1 · мастер · Аня:</span>
+                    <span class="hist-text">Горы</span>
+                  </div>
+                  <div class="hist-row">
+                    <span class="hist-meta">Команда 1 · союзник · Игорь:</span>
+                    <span class="hist-text">Кавказ</span>
+                  </div>
+                  <div class="hist-row">
+                    <span class="hist-meta">Команда 2 · мастер · Олег:</span>
+                    <span class="hist-text">Непал</span>
+                  </div>
+                </div>
+              </main>
+
+              <aside class="team-side">
+                <div class="team-head">
+                  <span>Команда 2</span>
+                  <b>1</b>
+                </div>
+                <div class="team-score-line">мастер и союзник</div>
+                <div class="player">
+                  <span class="role">мастер</span>
+                  <span class="name">Олег</span>
+                </div>
+                <div class="player">
+                  <span class="role">союзник</span>
+                  <span class="name">Маша</span>
+                </div>
+                <div class="host-card">
+                  <h4>Хост</h4>
+                  <div class="host-row">
+                    <button class="btn tiny" type="button">Освободить</button>
+                    <button class="btn tiny" type="button">Сделать хостом</button>
+                    <button class="btn tiny danger" type="button">Кикнуть</button>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- D -->
+      <section class="variant" data-variant="d">
+        <p class="variant-note">
+          <b>D. Компактный экран.</b> Узкая колонка как на телефоне. Сверху счёт и
+          ход, ниже слово и крупные кнопки. История и игроки свёрнуты в ссылки.
+        </p>
+        <div class="frame phone">
+          <div class="bar">
+            <span class="code">ABCD</span>
+            <span class="spacer"></span>
+            <button class="theme-btn" type="button">🌙</button>
+            <button class="btn tiny ghost" type="button">Выйти</button>
+          </div>
+          <div class="pad stack">
+            <div class="d-top">
+              <div class="turn-text">Ход Команды 1 · мастер Аня</div>
+              <div class="timer-chip">42с</div>
+            </div>
+
+            <div class="d-score">
+              <span>К1</span>
+              2 : 1
+              <span>К2</span>
+            </div>
+
+            <div class="secret">
+              <small>Секретное слово</small>
+              <b>Гималаи</b>
+            </div>
+
+            <div class="action-box">
+              <div class="action-row">
+                <input value="" placeholder="Одно слово, без имён" />
+                <button class="btn primary" type="button">Отправить</button>
+              </div>
+              <div class="d-actions">
+                <button class="btn danger" type="button">Нарушение</button>
+                <button class="btn" type="button">Засчитать</button>
+                <button class="btn" type="button">Сменить слово</button>
+                <button class="btn" type="button">Пауза</button>
+              </div>
+              <div class="d-links">
+                <button class="btn tiny" type="button">В лобби</button>
+                <button class="btn tiny" type="button">Ссылка</button>
+                <button class="btn tiny" type="button">Игроки (4)</button>
+                <button class="btn tiny" type="button">История (4)</button>
+              </div>
+              <p class="action-hint">
+                Нарушение заменит слово. Ход останется у этой команды.
+              </p>
+            </div>
+
+            <div class="d-history">
+              История: Горы · Кавказ · Непал · Тибет
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script type="module">
+      import { initTheme } from "../shared/theme.js";
+
+      initTheme();
+
+      const tabs = document.querySelectorAll(".tab-btn");
+      const variants = document.querySelectorAll(".variant");
+      tabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+          tabs.forEach((item) => item.classList.toggle("active", item === tab));
+          variants.forEach((item) =>
+            item.classList.toggle("active", item.dataset.variant === tab.dataset.tab)
+          );
+        });
+      });
+    </script>
+  </body>
+</html>
