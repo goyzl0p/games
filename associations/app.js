@@ -36,6 +36,8 @@ let errorTimer = null;
 let historyKey = "";
 let pendingRestore = null;
 let restoreTimer = null;
+let joinMode = "main";
+let inviteCode = "";
 
 const hadTabSession = (() => {
   try {
@@ -153,23 +155,21 @@ function lastActionableGuess(g) {
   return last;
 }
 
-function packTitle(id) {
-  if (packMap.has(id)) return packMap.get(id).title;
-  if (id === "dota2") return "Герои Dota 2";
-  if (id === "geography") return "География";
-  return id || "—";
-}
-
 function presenceIds() {
   return new Set(presence.map((player) => player.id));
 }
 
+function netHostIdOf(g = game) {
+  return g?.netHostId || g?.hostId || null;
+}
+
 function isHostMissing() {
   if (!game) return false;
-  if (host && game.hostId === me.id) return false;
-  if (!game.hostId) return true;
-  if (game.hostId === me.id) return false;
-  return !presenceIds().has(game.hostId);
+  const netHostId = netHostIdOf(game);
+  if (host && netHostId === me.id) return false;
+  if (!netHostId) return true;
+  if (netHostId === me.id) return false;
+  return !presenceIds().has(netHostId);
 }
 
 // --- host storage ---
@@ -191,7 +191,8 @@ function readHostStore(code) {
     const raw = sessionStorage.getItem(hostStoreKey(code));
     if (!raw) return null;
     const data = JSON.parse(raw);
-    if (!data || !data.state || data.state.hostId !== me.id) return null;
+    if (!data || !data.state) return null;
+    if ((data.state.netHostId || data.state.hostId) !== me.id) return null;
     return data;
   } catch {
     return null;
@@ -297,6 +298,34 @@ function readName() {
   }
   joinError("");
   return value;
+}
+
+function setInvite(code) {
+  inviteCode = code || "";
+  joinMode = inviteCode ? "invite" : "main";
+  $("invite-code").textContent = inviteCode;
+  $("join-invite").classList.toggle("hidden", !inviteCode);
+  $("join-invite-actions").classList.toggle("hidden", !inviteCode);
+  $("join-main").classList.toggle("hidden", !!inviteCode);
+  $("join-code-row").classList.add("hidden");
+  $("btn-join-toggle").classList.remove("hidden");
+}
+
+function openCodeEntry() {
+  if (inviteCode) return;
+  joinMode = "code";
+  $("join-code-row").classList.remove("hidden");
+  $("btn-join-toggle").classList.add("hidden");
+  $("room-code").focus();
+}
+
+function showJoinCode(code) {
+  setInvite("");
+  if (!code) return;
+  joinMode = "code";
+  $("room-code").value = code;
+  $("join-code-row").classList.remove("hidden");
+  $("btn-join-toggle").classList.add("hidden");
 }
 
 function clearInputs() {
@@ -432,7 +461,8 @@ function startRoom(code, name, { creating = false } = {}) {
   setStatus("connecting");
 
   const stored = readHostStore(code);
-  const restoreHost = !creating && !!stored && stored.state?.hostId === me.id;
+  const restoreHost =
+    !creating && !!stored && (stored.state?.netHostId || stored.state?.hostId) === me.id;
 
   net = new Room(supabase, code, me, {
     onMessage: (msg) => handleIncoming(msg, false),
@@ -515,12 +545,13 @@ function handleIncoming(msg, local) {
     case "state": {
       const next = msg.state;
       if (!next) return;
-      if (pendingRestore && next.hostId !== me.id) {
+      const nextNetHost = next.netHostId || next.hostId || null;
+      if (pendingRestore && nextNetHost !== me.id) {
         cancelPendingRestore();
         removeHostStore(roomCode);
       }
       if (host && !local) {
-        if (next.hostId && next.hostId !== me.id) {
+        if (nextNetHost && nextNetHost !== me.id) {
           host.destroy();
           host = null;
           removeHostStore(roomCode);
@@ -545,6 +576,10 @@ function handleIncoming(msg, local) {
       if (msg.to && msg.to !== me.id) return;
       if (msg.code === "roomFull") {
         showRoomFull();
+        return;
+      }
+      if (msg.code === "kicked") {
+        leaveRoom({ notify: false }).then(() => joinError("Вас исключили из комнаты."));
         return;
       }
       showError(String(msg.message || "Ошибка."));
@@ -596,8 +631,9 @@ function checkTimers() {
   }
 
   const ids = presenceIds();
+  const netHostId = netHostIdOf(game);
 
-  if (game.hostId === me.id) {
+  if (netHostId === me.id) {
     const stored = readHostStore(roomCode);
     if (stored) {
       createHost({
@@ -612,31 +648,33 @@ function checkTimers() {
     return;
   }
 
-  const hostPresent = game.hostId ? ids.has(game.hostId) : false;
+  const hostPresent = netHostId ? ids.has(netHostId) : false;
   if (hostPresent) {
     hostMissingSince = null;
     renderPause();
     return;
   }
 
-
   if (hostMissingSince === null) hostMissingSince = Date.now();
-  const grace = game.hostId ? HOST_GRACE_MS : HOST_LEFT_GRACE_MS;
+  const grace = netHostId ? HOST_GRACE_MS : HOST_LEFT_GRACE_MS;
   if (Date.now() - hostMissingSince < grace) {
     renderPause();
     return;
   }
 
   const candidates = (game.players || [])
-    .filter((player) => ids.has(player.id) && player.id !== game.hostId)
+    .filter((player) => ids.has(player.id) && player.id !== netHostId)
     .map((player) => {
       const meta = presence.find((item) => item.id === player.id);
       return { id: player.id, joinedAt: meta?.joinedAt || 0 };
     })
-    .sort(byJoin);
+    .sort(
+      (a, b) =>
+        Number(b.id === game.hostId) - Number(a.id === game.hostId) || byJoin(a, b)
+    );
 
   if (!candidates.length) {
-    if (presence.length > 0 && game.hostId) {
+    if (presence.length > 0 && netHostId) {
       showService("Хост вышел", "Хост покинул комнату. Создайте новую комнату.");
     }
     renderPause();
@@ -753,6 +791,64 @@ function render() {
   if (showResults) renderResults();
   renderSeatOverlay();
   renderPause();
+  renderHostBar();
+}
+
+function renderHostBar() {
+  const g = game;
+  const phase = g?.phase || "lobby";
+  const amHost = !!g && g.hostId === me.id;
+  const active = !!g && ["clue", "guess", "wordEnd"].includes(phase);
+
+  const pause = $("btn-pause");
+  const showPause = amHost && active && !isHostMissing();
+  pause.classList.toggle("hidden", !showPause);
+  pause.textContent = g?.manualPause ? "Продолжить" : "Пауза";
+  pause.disabled = connStatus !== "online";
+
+  const lobby = $("btn-lobby");
+  const showLobby = amHost && !!g && phase !== "lobby";
+  lobby.classList.toggle("hidden", !showLobby);
+  lobby.disabled = connStatus !== "online";
+}
+
+function makeTinyButton(text, cls, onClick) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "btn tiny" + (cls ? " " + cls : "");
+  button.textContent = text;
+  button.disabled = !canInteract();
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+function hostControls(g, player) {
+  const box = document.createElement("div");
+  box.className = "host-buttons";
+  if (g.hostId !== me.id || player.id === me.id) return box;
+
+  if (
+    (g.phase === "lobby" || g.phase === "wordEnd") &&
+    player.team &&
+    player.role
+  ) {
+    box.append(
+      makeTinyButton("Освободить", "", () =>
+        sendIntent("freeSeat", { targetId: player.id })
+      )
+    );
+  }
+  box.append(
+    makeTinyButton("Сделать хостом", "", () => {
+      if (!window.confirm(`Передать права хоста игроку ${player.name}?`)) return;
+      sendIntent("transferHost", { targetId: player.id });
+    }),
+    makeTinyButton("Кикнуть", "danger", () => {
+      if (!window.confirm(`Кикнуть ${player.name}?`)) return;
+      sendIntent("kick", { targetId: player.id });
+    })
+  );
+  return box;
 }
 
 function renderSeatOverlay() {
@@ -781,7 +877,7 @@ function renderSeatOverlay() {
 
 function renderLobby() {
   const g = game;
-  const hostMode = !!host && !!g && g.phase === "lobby";
+  const hostMode = !!g && g.hostId === me.id && g.phase === "lobby";
   $("lobby-info").textContent = g
     ? `Код комнаты: ${roomCode}. Игроков: ${g.players.length}/4.`
     : "Подключение к комнате…";
@@ -845,11 +941,40 @@ function renderLobby() {
     name.className = "name";
     name.textContent = player.name + (player.id === me.id ? " (вы)" : "");
     if (player.id === g?.hostId) name.textContent += " · хост";
-    const online = document.createElement("span");
-    online.className = "small muted";
-    online.textContent = player.online ? "в сети" : "нет связи";
-    row.append(name, online);
+    if (!player.online) {
+      const online = document.createElement("span");
+      online.className = "small muted";
+      online.textContent = "нет связи";
+      row.append(name, online);
+    } else {
+      row.append(name);
+    }
     members.append(row);
+  }
+
+  const hostPanel = $("host-panel");
+  const hostActions = $("host-actions");
+  const others = (g?.players || []).filter((player) => player.id !== me.id);
+  const showHostPanel = hostMode && others.length > 0;
+  hostPanel.classList.toggle("hidden", !showHostPanel);
+  hostActions.replaceChildren();
+  if (showHostPanel) {
+    for (const player of others) {
+      const row = document.createElement("div");
+      row.className = "member-row";
+      const name = document.createElement("span");
+      name.className = "name";
+      let label = player.name;
+      if (player.team && player.role) {
+        label += ` · ${teamLabel(player.team)} · ${roleLabel(player.role)}`;
+      } else {
+        label += " · без места";
+      }
+      if (!player.online) label += " · нет связи";
+      name.textContent = label;
+      row.append(name, hostControls(g, player));
+      hostActions.append(row);
+    }
   }
 
   const settings = g?.settings || GAME.defaultSettings;
@@ -934,9 +1059,6 @@ function renderPlay() {
   $("score-1").textContent = `${teamLabel(1)}: ${scoreOf(g, 1)}`;
   $("score-2").textContent = `${teamLabel(2)}: ${scoreOf(g, 2)}`;
   $("word-info").textContent = `Слово №${g.wordNumber || 0}`;
-  $("pack-info").textContent = `Пак: ${packTitle(g.settings?.packId)} · до ${
-    g.settings?.targetScore || 5
-  } очков`;
 
   renderSecret();
   renderTimer();
@@ -988,8 +1110,7 @@ function renderPlay() {
   const actionable = lastActionableGuess(g);
 
   const violation = $("btn-violation");
-  const showViolation =
-    g.phase === "guess" && !!myTeam && myTeam !== g.activeTeam;
+  const showViolation = g.phase === "guess" && g.hostId === me.id;
   violation.classList.toggle("hidden", !showViolation);
   violation.disabled = !canSend;
 
@@ -1004,13 +1125,8 @@ function renderPlay() {
   swap.disabled = !canSend || swapVotes.includes(me.id);
 
   const hints = [];
-  if (isClueTurn) {
-    hints.push("Одно слово без пробелов, до 30 символов. Имена собственные нельзя.");
-  } else if (isGuessTurn) {
-    hints.push("Один вариант, до 50 символов. Пробелы разрешены.");
-  }
   if (showViolation) {
-    hints.push("Если в ассоциации есть имя собственное, нажмите «Нарушение».");
+    hints.push("Нарушение заменит слово. Ход останется у этой команды.");
   }
   if (isMaster && acceptVotes.includes(me.id) && showAccept) {
     hints.push("Ваш голос за зачёт учтён. Нужен голос второго мастера.");
@@ -1032,10 +1148,11 @@ function renderPlay() {
       if (revealed.accepted) text += " Засчитано мастерами.";
     }
     $("word-end-winner").textContent = text;
-    $("btn-next-word").classList.toggle("hidden", !host);
+    const roomHost = g.hostId === me.id;
+    $("btn-next-word").classList.toggle("hidden", !roomHost);
     $("btn-next-word").disabled =
-      !host || connStatus !== "online" || g.paused || isHostMissing();
-    $("word-end-note").textContent = host
+      !roomHost || connStatus !== "online" || g.paused || isHostMissing();
+    $("word-end-note").textContent = roomHost
       ? "Запустите следующее слово, когда все готовы."
       : "Следующее слово запускает хост.";
   }
@@ -1051,22 +1168,19 @@ function renderSecret() {
     card.classList.add("hidden");
     return;
   }
-  card.classList.remove("hidden");
   const member = memberMe(g);
   const master = !!member && member.role === "master" && !!member.team;
+  if (!master) {
+    card.classList.add("hidden");
+    return;
+  }
+  card.classList.remove("hidden");
   const word = $("secret-word");
-  if (master) {
-    $("secret-label").textContent = "Секретное слово";
-    word.classList.remove("muted-word");
-    if (mySecret && Number(mySecret.wordNumber) === Number(g.wordNumber)) {
-      word.textContent = itemLabel(mySecret);
-    } else {
-      word.textContent = "…";
-    }
+  $("secret-label").textContent = "Секретное слово";
+  if (mySecret && Number(mySecret.wordNumber) === Number(g.wordNumber)) {
+    word.textContent = itemLabel(mySecret);
   } else {
-    $("secret-label").textContent = "Слово";
-    word.classList.add("muted-word");
-    word.textContent = "Слово знают мастера";
+    word.textContent = "…";
   }
 }
 
@@ -1158,6 +1272,7 @@ function renderPlayers() {
     box.replaceChildren();
     return;
   }
+  const amHost = g.hostId === me.id;
   const fragment = document.createDocumentFragment();
   for (const team of [1, 2]) {
     const block = document.createElement("div");
@@ -1183,10 +1298,14 @@ function renderPlayers() {
         let label = player.name + (player.id === me.id ? " (вы)" : "");
         if (g.hostId === player.id) label += " · хост";
         nameEl.textContent = label;
-        const online = document.createElement("span");
-        online.className = "player-online";
-        online.textContent = player.online ? "в сети" : "нет связи";
-        row.append(roleEl, nameEl, online);
+        row.append(roleEl, nameEl);
+        if (!player.online) {
+          const online = document.createElement("span");
+          online.className = "player-online";
+          online.textContent = "нет связи";
+          row.append(online);
+        }
+        if (amHost && player.id !== me.id) row.append(hostControls(g, player));
       } else {
         nameEl.textContent = "место свободно";
         row.append(roleEl, nameEl);
@@ -1209,10 +1328,14 @@ function renderPlayers() {
       const nameEl = document.createElement("span");
       nameEl.className = "player-name";
       nameEl.textContent = player.name + (player.id === me.id ? " (вы)" : "");
-      const online = document.createElement("span");
-      online.className = "player-online";
-      online.textContent = player.online ? "в сети" : "нет связи";
-      row.append(nameEl, online);
+      row.append(nameEl);
+      if (!player.online) {
+        const online = document.createElement("span");
+        online.className = "player-online";
+        online.textContent = "нет связи";
+        row.append(online);
+      }
+      if (amHost && player.id !== me.id) row.append(hostControls(g, player));
       block.append(row);
     }
     fragment.append(block);
@@ -1260,22 +1383,22 @@ function renderResults() {
   }
 
   $("btn-rematch").disabled = !canInteract() || isHostMissing();
-  $("btn-leave-results").disabled = false;
 }
 
 function pauseInfo() {
   if (!game || !["clue", "guess", "wordEnd"].includes(game.phase)) return null;
+  const netHostId = netHostIdOf(game);
   if (!host) {
-    if (!game.hostId) {
+    if (!netHostId) {
       return {
         title: "Пауза",
-        text: "Хост вышел. Назначаем нового хоста…",
+        text: "Связь с комнатой потеряна. Назначаем нового ведущего…",
       };
     }
-    if (game.hostId !== me.id && !presenceIds().has(game.hostId)) {
+    if (netHostId !== me.id && !presenceIds().has(netHostId)) {
       return {
         title: "Пауза",
-        text: "Хост отключился. Ждём переподключения. Если хост не вернётся, игру продолжит новый хост.",
+        text: "Ведущий соединения отключился. Ждём переподключения. Если он не вернётся, игру продолжит новый ведущий.",
       };
     }
   }
@@ -1293,6 +1416,12 @@ function pauseInfo() {
     } else if (!player.online) {
       lines.push(`${teamLabel(team)} · ${roleLabel(role)}: ${player.name} не в сети.`);
     }
+  }
+  if (game.manualPause) {
+    const text = lines.length
+      ? `Хост поставил игру на паузу. ${lines.join(" ")}`
+      : "Хост поставил игру на паузу.";
+    return { title: "Пауза", text };
   }
   if (!lines.length) lines.push("Один из игроков не в сети.");
   return {
@@ -1367,7 +1496,9 @@ async function leaveRoom({ notify = true, keepCode = false } = {}) {
   $("screen-game").classList.add("hidden");
   $("screen-join").classList.remove("hidden");
   history.replaceState(null, "", location.pathname);
-  $("room-code").value = keepCode ? code : "";
+  setInvite("");
+  if (keepCode && code) showJoinCode(code);
+  else $("room-code").value = "";
   updateStatusUi();
   render();
 }
@@ -1382,6 +1513,7 @@ function init() {
     joinError("Вставьте SUPABASE_URL и SUPABASE_ANON_KEY в shared/supabase.js.");
     $("btn-create").disabled = true;
     $("btn-join").disabled = true;
+    $("btn-join-invite").disabled = true;
   } else {
     supabase = createSupabase();
   }
@@ -1393,6 +1525,8 @@ function init() {
     if (!name) return;
     startRoom(makeCode(), name, { creating: true });
   });
+
+  $("btn-join-toggle").addEventListener("click", openCodeEntry);
 
   $("btn-join").addEventListener("click", () => {
     const name = readName();
@@ -1406,6 +1540,16 @@ function init() {
     startRoom(code, name);
   });
 
+  $("btn-join-invite").addEventListener("click", () => {
+    const name = readName();
+    if (!name || !inviteCode) return;
+    if (!/^[A-Z0-9]{4,8}$/.test(inviteCode)) {
+      joinError("Код комнаты: 4–8 букв или цифр.");
+      return;
+    }
+    startRoom(inviteCode, name);
+  });
+
   $("room-code").addEventListener("input", (event) => {
     event.target.value = normalizeCode(event.target.value);
   });
@@ -1415,10 +1559,10 @@ function init() {
   });
 
   $("nickname").addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-      if ($("room-code").value.trim()) $("btn-join").click();
-      else $("btn-create").click();
-    }
+    if (event.key !== "Enter") return;
+    if (inviteCode) $("btn-join-invite").click();
+    else if (joinMode === "code" && $("room-code").value.trim()) $("btn-join").click();
+    else $("btn-create").click();
   });
 
   $("btn-copy").addEventListener("click", async () => {
@@ -1432,17 +1576,24 @@ function init() {
   });
 
   $("btn-quit").addEventListener("click", () => leaveRoom());
-  $("btn-leave-lobby").addEventListener("click", () => leaveRoom());
-  $("btn-leave-results").addEventListener("click", () => leaveRoom());
 
-  $("btn-start").addEventListener("click", () => {
-    if (!host) return;
-    sendIntent("start");
+  $("btn-start").addEventListener("click", () => sendIntent("start"));
+
+  $("btn-pause").addEventListener("click", () =>
+    sendIntent("setPause", { paused: !game?.manualPause })
+  );
+  $("btn-lobby").addEventListener("click", () => {
+    if (!window.confirm("Вернуть всех в лобби? Партия будет сброшена.")) return;
+    sendIntent("toLobby");
   });
 
   $("btn-rematch").addEventListener("click", () => sendIntent("rematch"));
   $("btn-next-word").addEventListener("click", () => sendIntent("nextWord"));
-  $("btn-violation").addEventListener("click", () => sendIntent("violation"));
+  $("btn-violation").addEventListener("click", () => {
+    if (!window.confirm("Отметить нарушение? Слово заменят новым, ход останется у этой команды."))
+      return;
+    sendIntent("violation");
+  });
   $("btn-accept").addEventListener("click", () => sendIntent("voteAccept"));
   $("btn-swap").addEventListener("click", () => sendIntent("voteSwap"));
 
@@ -1484,7 +1635,8 @@ function init() {
 
   const params = new URLSearchParams(location.search);
   const invited = normalizeCode(params.get("room"));
-  if (invited) $("room-code").value = invited;
+  if (invited) setInvite(invited);
+  else setInvite("");
 
   render();
   loadPacks();

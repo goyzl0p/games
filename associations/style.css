@@ -63,9 +63,39 @@ body {
   font-size: 28px;
 }
 
+.invite-head {
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  text-align: center;
+}
+
+.invite-kicker {
+  margin: 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.invite-code {
+  margin: 4px 0;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.invite-text {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 .field {
   display: block;
-  margin: 22px 0 12px;
+  margin: 20px 0 14px;
 }
 
 .field span {
@@ -75,21 +105,10 @@ body {
   margin-bottom: 6px;
 }
 
-.divider {
+.join-actions {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--muted);
-  font-size: 12px;
-  margin: 18px 0;
-}
-
-.divider::before,
-.divider::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--line);
+  flex-direction: column;
+  gap: 10px;
 }
 
 .join-row {
@@ -246,6 +265,18 @@ body {
   overflow-wrap: anywhere;
 }
 
+.host-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.host-buttons .btn {
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
 .settings-grid {
   display: grid;
   gap: 14px;
@@ -349,12 +380,6 @@ body {
   font-weight: 700;
   letter-spacing: 0.02em;
   overflow-wrap: anywhere;
-}
-
-.secret-word.muted-word {
-  font-size: 20px;
-  color: var(--muted);
-  font-weight: 600;
 }
 
 .turn-bar {
@@ -739,6 +764,10 @@ body {
 }
 
 @media (max-width: 420px) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+
   .topbar .status {
     display: none;
   }

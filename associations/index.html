@@ -36,7 +36,12 @@
         <button class="theme-btn corner" type="button">🌙</button>
         <div class="join-card">
           <div class="brand"><span>🗣️</span> Ассоциации 2 на 2</div>
-          <p class="muted">Мастер даёт подсказку, союзник угадывает слово.</p>
+
+          <div id="join-invite" class="invite-head hidden">
+            <p class="invite-kicker">Комната</p>
+            <div id="invite-code" class="invite-code"></div>
+            <p class="invite-text">Вас пригласили в игру.</p>
+          </div>
 
           <label class="field">
             <span>Имя</span>
@@ -48,26 +53,35 @@
             />
           </label>
 
-          <button id="btn-create" class="btn primary wide" type="button">
-            Создать комнату
-          </button>
+          <div id="join-main" class="join-actions">
+            <button id="btn-create" class="btn primary wide" type="button">
+              Создать комнату
+            </button>
+            <button id="btn-join-toggle" class="btn wide" type="button">
+              Войти по коду
+            </button>
+            <div id="join-code-row" class="join-row hidden">
+              <input
+                id="room-code"
+                maxlength="8"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Код комнаты"
+              />
+              <button id="btn-join" class="btn primary" type="button">
+                Войти
+              </button>
+            </div>
+          </div>
 
-          <div class="divider"><span>или</span></div>
-
-          <div class="join-row">
-            <input
-              id="room-code"
-              maxlength="8"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="Код комнаты"
-            />
-            <button id="btn-join" class="btn" type="button">Войти</button>
+          <div id="join-invite-actions" class="join-actions hidden">
+            <button id="btn-join-invite" class="btn primary wide" type="button">
+              Присоединиться
+            </button>
           </div>
 
           <p id="join-error" class="error hidden"></p>
           <p id="packs-error" class="error hidden"></p>
-          <p class="hint">Ссылка с кодом подставит код в поле.</p>
         </div>
       </section>
 
@@ -78,10 +92,12 @@
             <span class="muted room-word">комната</span>
             <b id="room-label">—</b>
             <button id="btn-copy" class="btn tiny" type="button">
-              Скопировать ссылку
+              Ссылка
             </button>
           </div>
           <div id="status" class="status">подключение…</div>
+          <button id="btn-pause" class="btn tiny hidden" type="button">Пауза</button>
+          <button id="btn-lobby" class="btn tiny hidden" type="button">В лобби</button>
           <button class="theme-btn" type="button">🌙</button>
           <button id="btn-quit" class="btn tiny ghost" type="button">
             Выйти
@@ -104,6 +120,11 @@
               <div id="members" class="members"></div>
             </div>
 
+            <div id="host-panel" class="members-wrap hidden">
+              <h3>Управление игроками</h3>
+              <div id="host-actions" class="members"></div>
+            </div>
+
             <div class="settings-grid">
               <div>
                 <h3>Пак</h3>
@@ -124,11 +145,6 @@
             </button>
             <p id="lobby-note" class="muted small"></p>
             <p id="lobby-error" class="error hidden"></p>
-            <div class="row">
-              <button id="btn-leave-lobby" class="btn ghost" type="button">
-                Выйти
-              </button>
-            </div>
           </div>
         </div>
 
@@ -139,7 +155,6 @@
                 <div id="score-1" class="score-chip"></div>
                 <div id="score-2" class="score-chip"></div>
                 <div id="word-info" class="meta-chip"></div>
-                <div id="pack-info" class="meta-chip"></div>
               </div>
 
               <div id="secret-card" class="secret-card">
@@ -159,7 +174,7 @@
                     maxlength="30"
                     autocomplete="off"
                     spellcheck="false"
-                    placeholder="Одно слово без пробелов"
+                    placeholder="Одно слово, без имён"
                   />
                   <button id="btn-clue" class="btn primary" type="submit">
                     Отправить
@@ -224,9 +239,6 @@
             <div class="row">
               <button id="btn-rematch" class="btn primary" type="button">
                 Сыграть ещё
-              </button>
-              <button id="btn-leave-results" class="btn ghost" type="button">
-                Выйти
               </button>
             </div>
             <p id="results-error" class="error hidden"></p>

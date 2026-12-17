@@ -171,6 +171,11 @@ function sanitizePlayers(raw) {
     }));
 }
 
+function sanitizeKicked(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((id) => typeof id === "string").slice(-16);
+}
+
 export class Host {
   constructor({
     me,
@@ -282,6 +287,8 @@ export class Host {
     this.state = {
       phase: "lobby",
       hostId: this.me.id,
+      netHostId: this.me.id,
+      kicked: [],
       players: [
         {
           id: this.me.id,
@@ -299,6 +306,7 @@ export class Host {
       startingTeam: 1,
       deadline: null,
       paused: false,
+      manualPause: false,
       history: [],
       votes: { accept: [], swap: [] },
       revealedWord: null,
@@ -310,12 +318,27 @@ export class Host {
   baseStateForAdopt(base) {
     const source = copy(base);
     const map = this.packMap();
+    const players = sanitizePlayers(source.players);
+    if (!players.some((player) => player.id === this.me.id)) {
+      players.unshift({
+        id: this.me.id,
+        name: String(this.me.name || "Игрок").slice(0, 16),
+        team: null,
+        role: null,
+        online: true,
+      });
+    }
+    const hostId = players.some((player) => player.id === source.hostId)
+      ? source.hostId
+      : this.me.id;
     const state = {
       phase: ["lobby", "clue", "guess", "wordEnd", "matchEnd"].includes(source.phase)
         ? source.phase
         : "lobby",
-      hostId: this.me.id,
-      players: sanitizePlayers(source.players),
+      hostId,
+      netHostId: this.me.id,
+      kicked: sanitizeKicked(source.kicked),
+      players,
       settings: sanitizeSettings(source.settings, this.defaultSettings(), map),
       scores: sanitizeScores(source.scores),
       wordNumber: Math.max(0, parseInt(source.wordNumber, 10) || 0),
@@ -324,20 +347,12 @@ export class Host {
       startingTeam: source.startingTeam === 2 ? 2 : 1,
       deadline: null,
       paused: false,
+      manualPause: !!source.manualPause,
       history: Array.isArray(source.history) ? copy(source.history) : [],
       votes: sanitizeVotes(source.votes),
       revealedWord: source.revealedWord ? copy(source.revealedWord) : null,
       winningTeam: cleanTeam(source.winningTeam),
     };
-    if (!state.players.some((player) => player.id === this.me.id)) {
-      state.players.unshift({
-        id: this.me.id,
-        name: String(this.me.name || "Игрок").slice(0, 16),
-        team: null,
-        role: null,
-        online: true,
-      });
-    }
     const maxId = state.history.reduce(
       (max, entry) => Math.max(max, parseInt(entry?.id, 10) || 0),
       0
@@ -379,6 +394,7 @@ export class Host {
   adoptTakeover(base) {
     this.clearTimer();
     this.state = this.baseStateForAdopt(base);
+    this.state.manualPause = false;
     this.queue = [];
     this.currentWord = null;
     this.remainingMs = 0;
@@ -510,8 +526,16 @@ export class Host {
     if (!state) return;
     if (!ACTIVE_PHASES.has(state.phase)) {
       state.deadline = null;
-      if (state.phase === "wordEnd") state.paused = !this.allSeatedOnline();
-      else if (state.phase === "lobby" || state.phase === "matchEnd") state.paused = false;
+      if (state.phase === "wordEnd") {
+        state.paused = !!state.manualPause || !this.allSeatedOnline();
+      } else if (state.phase === "lobby" || state.phase === "matchEnd") {
+        state.paused = false;
+      }
+      return;
+    }
+    if (state.manualPause) {
+      state.paused = true;
+      state.deadline = null;
       return;
     }
     if (!this.allSeatedOnline()) {
@@ -542,7 +566,13 @@ export class Host {
     const state = this.state;
     const before = !!state.paused;
     if (ACTIVE_PHASES.has(state.phase)) {
-      if (this.allSeatedOnline()) {
+      if (state.manualPause) {
+        if (!state.paused) this.pauseTimer();
+        else {
+          state.deadline = null;
+          this.clearTimer();
+        }
+      } else if (this.allSeatedOnline()) {
         if (state.paused || !state.deadline) this.armTimer();
       } else if (!state.paused) {
         this.pauseTimer();
@@ -552,7 +582,7 @@ export class Host {
     } else if (state.phase === "wordEnd") {
       this.clearTimer();
       state.deadline = null;
-      state.paused = !this.allSeatedOnline();
+      state.paused = !!state.manualPause || !this.allSeatedOnline();
     } else {
       this.clearTimer();
       state.deadline = null;
@@ -656,6 +686,7 @@ export class Host {
     state.votes = { accept: [], swap: [] };
     state.revealedWord = null;
     state.winningTeam = null;
+    state.manualPause = false;
     this.remainingMs = this.turnMs();
     this.armTimer();
     this.publish(true);
@@ -686,6 +717,7 @@ export class Host {
     state.votes = { accept: [], swap: [] };
     state.revealedWord = null;
     state.winningTeam = null;
+    state.manualPause = false;
     this.entrySeq = 0;
     this.queue = this.shuffle(pack.items);
     this.currentWord = null;
@@ -744,6 +776,10 @@ export class Host {
     if (!state) return;
 
     if (type === "join") {
+      if (sanitizeKicked(state.kicked).includes(msg.from)) {
+        this.sendError(msg.from, "Вас исключили из комнаты.", "kicked");
+        return;
+      }
       const name = String(msg.name || "Игрок").trim().slice(0, 16) || "Игрок";
       let member = state.players.find((player) => player.id === msg.from);
       if (!member) {
@@ -846,6 +882,60 @@ export class Host {
       return;
     }
 
+    if (type === "setPause") {
+      if (msg.from !== state.hostId) return;
+      if (!["clue", "guess", "wordEnd"].includes(state.phase)) return;
+      state.manualPause = !!msg.paused;
+      this.updatePauseFromOnline();
+      this.publish(true);
+      return;
+    }
+
+    if (type === "toLobby") {
+      if (msg.from !== state.hostId) return;
+      if (state.phase === "lobby") return;
+      this.goToLobby();
+      return;
+    }
+
+    if (type === "transferHost") {
+      if (msg.from !== state.hostId) return;
+      const target = state.players.find((player) => player.id === msg.targetId);
+      if (!target || target.id === state.hostId) return;
+      if (!target.online) {
+        this.sendError(msg.from, "Игрок не в сети.");
+        return;
+      }
+      state.hostId = target.id;
+      this.publish(true);
+      return;
+    }
+
+    if (type === "kick") {
+      if (msg.from !== state.hostId) return;
+      const targetId = msg.targetId;
+      if (!targetId || targetId === state.hostId) return;
+      if (!state.players.some((player) => player.id === targetId)) return;
+      state.kicked = sanitizeKicked(state.kicked);
+      if (!state.kicked.includes(targetId)) state.kicked.push(targetId);
+      state.kicked = state.kicked.slice(-16);
+      this.leave(targetId);
+      this.sendError(targetId, "Вас исключили из комнаты.", "kicked");
+      return;
+    }
+
+    if (type === "freeSeat") {
+      if (msg.from !== state.hostId) return;
+      if (state.phase !== "lobby" && state.phase !== "wordEnd") return;
+      const target = state.players.find((player) => player.id === msg.targetId);
+      if (!target || (target.team == null && target.role == null)) return;
+      target.team = null;
+      target.role = null;
+      this.updatePauseFromOnline();
+      this.publish(true);
+      return;
+    }
+
     if (type === "clue") {
       if (!this.isCurrentTurn(msg)) return;
       if (state.phase !== "clue" || state.paused || !member.online) return;
@@ -917,12 +1007,12 @@ export class Host {
     }
 
     if (type === "violation") {
-      if (!this.isCurrentTurn(msg)) return;
-      if (state.phase !== "guess" || state.paused || !member.online) return;
-      if (!member.team || member.team === state.activeTeam) {
-        this.sendError(member.id, "Нарушение может отметить только команда соперника.");
+      if (msg.from !== state.hostId) {
+        this.sendError(member.id, "Нарушение отмечает только хост.");
         return;
       }
+      if (!this.isCurrentTurn(msg)) return;
+      if (state.phase !== "guess" || state.paused || !member.online) return;
       let clue = null;
       for (let i = state.history.length - 1; i >= 0; i -= 1) {
         const entry = state.history[i];
@@ -931,16 +1021,18 @@ export class Host {
           break;
         }
       }
-      if (!clue) return;
+      if (!clue) {
+        this.sendError(member.id, "Сейчас нет подсказки для проверки.");
+        return;
+      }
       clue.cancelled = true;
       clue.cancelReason = "violation";
-      state.votes = sanitizeVotes(state.votes);
-      state.votes.accept = [];
-      state.phase = "clue";
-      state.turnNumber = (Number(state.turnNumber) || 0) + 1;
-      this.remainingMs = this.turnMs();
-      this.armTimer();
-      this.publish(true);
+      const activeTeam = cleanTeam(state.activeTeam) || state.startingTeam || 1;
+      this.beginWord({
+        activeTeam,
+        startingTeam: activeTeam,
+        wordNumber: (Number(state.wordNumber) || 0) + 1,
+      });
       return;
     }
 
@@ -1027,26 +1119,32 @@ export class Host {
       if (!this.isCurrentTurn(msg)) return;
       if (state.phase !== "matchEnd") return;
       if (!member.online) return;
-      this.clearTimer();
-      state.phase = "lobby";
-      state.scores = { 1: 0, 2: 0 };
-      state.wordNumber = 0;
-      state.turnNumber = 0;
-      state.activeTeam = null;
-      state.startingTeam = 1;
-      state.history = [];
-      state.votes = { accept: [], swap: [] };
-      state.revealedWord = null;
-      state.winningTeam = null;
-      state.deadline = null;
-      state.paused = false;
-      this.currentWord = null;
-      this.queue = [];
-      this.remainingMs = 0;
-      this.entrySeq = 0;
-      this.publish(true);
+      this.goToLobby();
       return;
     }
+  }
+
+  goToLobby() {
+    const state = this.state;
+    this.clearTimer();
+    state.phase = "lobby";
+    state.scores = { 1: 0, 2: 0 };
+    state.wordNumber = 0;
+    state.turnNumber = 0;
+    state.activeTeam = null;
+    state.startingTeam = 1;
+    state.history = [];
+    state.votes = { accept: [], swap: [] };
+    state.revealedWord = null;
+    state.winningTeam = null;
+    state.deadline = null;
+    state.paused = false;
+    state.manualPause = false;
+    this.currentWord = null;
+    this.queue = [];
+    this.remainingMs = 0;
+    this.entrySeq = 0;
+    this.publish(true);
   }
 
   leave(playerId) {
@@ -1061,15 +1159,13 @@ export class Host {
     state.votes.accept = state.votes.accept.filter((id) => ids.has(id));
     state.votes.swap = state.votes.swap.filter((id) => ids.has(id));
     if (wasHost) {
-      this.clearTimer();
-      state.hostId = null;
-      state.deadline = null;
-      if (state.phase !== "lobby" && state.phase !== "matchEnd") state.paused = true;
-      this.publish(true);
-      return true;
+      const nextHost = state.players.find((player) => player.online) || state.players[0] || null;
+      state.hostId = nextHost ? nextHost.id : null;
+      state.manualPause = false;
     }
+    if (playerId === state.netHostId) state.netHostId = null;
     this.updatePauseFromOnline();
     this.publish(true);
-    return false;
+    return wasHost;
   }
 }
