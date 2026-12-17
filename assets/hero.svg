@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-label="Games">
+  <rect x="0" y="0" width="1200" height="340" rx="24" fill="#f5ede0"/>
+  <rect x="1" y="1" width="1198" height="338" rx="23" fill="none" stroke="#e2d4bd" stroke-width="2"/>
+  <text x="64" y="130" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="54" font-weight="700" fill="#3d3528">Games</text>
+  <text x="64" y="188" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="25" fill="#8a7d68">A home page for games with friends.</text>
+  <text x="64" y="236" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="19" font-weight="600" fill="#2d7d8c">1 game · RU/EN · Supabase Realtime</text>
+  <text x="1010" y="240" font-family="serif" font-size="140" fill="#c8654d" opacity="0.14">🐊</text>
+</svg>
