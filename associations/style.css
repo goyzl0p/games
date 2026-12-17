@@ -7,6 +7,20 @@ body {
   margin: 0;
 }
 
+:root {
+  --team-blue: #2563eb;
+  --team-blue-soft: #eef4ff;
+  --team-red: #dc2626;
+  --team-red-soft: #fff1f0;
+}
+
+html[data-theme="dark"] {
+  --team-blue: #7aa7ff;
+  --team-blue-soft: #1c2740;
+  --team-red: #ff8c85;
+  --team-red-soft: #3a2020;
+}
+
 #app {
   min-height: 100dvh;
   max-width: 1000px;
@@ -314,9 +328,10 @@ body {
 
 /* --- play --- */
 
-.play-grid {
+.play-grid-c {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 250px;
+  grid-template-columns: 200px minmax(0, 1fr) 200px;
+  grid-template-areas: "team1 center team2";
   gap: 12px;
   align-items: start;
 }
@@ -328,35 +343,140 @@ body {
   gap: 10px;
 }
 
-.side-col {
-  min-width: 0;
+.center-col {
+  grid-area: center;
 }
 
-.scorebar {
+.team-side {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
-.score-chip,
-.meta-chip {
-  padding: 8px 10px;
+.team-side-1 {
+  grid-area: team1;
+  border-top: 3px solid var(--team-blue);
+  background: var(--team-blue-soft);
+}
+
+.team-side-2 {
+  grid-area: team2;
+  border-top: 3px solid var(--team-red);
+  background: var(--team-red-soft);
+}
+
+.team-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.team-name {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.team-score {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.team-caption {
+  margin-top: -4px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.team-players {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.team-players .player-row {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 2px;
+}
+
+.team-players .player-role {
+  flex: 0 0 44px;
+  font-size: 11px;
+}
+
+.team-players .player-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+}
+
+.team-players .player-online {
+  font-size: 10.5px;
+}
+
+.c-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.team-tag {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.fold {
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--surface);
-  font-size: 14px;
+  background: var(--card);
+}
+
+.fold summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
   font-weight: 600;
+  list-style: none;
+  cursor: pointer;
 }
 
-.score-chip {
-  flex: 1 1 130px;
+.fold summary::-webkit-details-marker {
+  display: none;
 }
 
-.meta-chip {
-  flex: 1 1 150px;
+.fold summary::after {
+  content: "▾";
   color: var(--muted);
   font-weight: 400;
-  font-size: 13px;
+}
+
+.fold[open] summary::after {
+  content: "▴";
+}
+
+.host-fold .members {
+  padding: 0 10px 10px;
+}
+
+.unseated-block {
+  margin-top: 12px;
+  background: var(--surface);
 }
 
 .secret-card {
@@ -708,18 +828,38 @@ body {
     border: 0;
   }
 
-  .play-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .side-col {
-    order: 2;
-  }
-
-  .players {
-    display: grid;
+  .play-grid-c {
     grid-template-columns: 1fr 1fr;
-    gap: 6px;
+    grid-template-areas:
+      "team1 team2"
+      "center center";
+    gap: 8px;
+  }
+
+  .team-side {
+    padding: 8px 9px;
+  }
+
+  .team-name {
+    font-size: 11px;
+  }
+
+  .team-score {
+    font-size: 24px;
+  }
+
+  .team-caption {
+    margin-top: -3px;
+    font-size: 10.5px;
+  }
+
+  .team-players .player-role {
+    flex: 0 0 40px;
+    font-size: 10.5px;
+  }
+
+  .team-players .player-name {
+    font-size: 12px;
   }
 
   .topbar {
@@ -763,6 +903,22 @@ body {
   }
 }
 
+@media (max-width: 520px) {
+  .action-form {
+    flex-direction: column;
+  }
+
+  .action-form .btn {
+    width: 100%;
+  }
+
+  .action-buttons .btn {
+    flex: 1 1 calc(50% - 4px);
+    padding: 0 8px;
+    font-size: 13px;
+  }
+}
+
 @media (max-width: 420px) {
   .topbar {
     flex-wrap: wrap;
@@ -771,12 +927,12 @@ body {
   .topbar .status {
     display: none;
   }
+}
 
-  .action-form {
-    flex-wrap: wrap;
-  }
+.team-blue {
+  color: var(--team-blue);
+}
 
-  .action-form .btn {
-    width: 100%;
-  }
+.team-red {
+  color: var(--team-red);
 }

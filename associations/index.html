@@ -28,7 +28,7 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🗣️%3C/text%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="../shared/theme.css" />
-    <link rel="stylesheet" href="./style.css?v=2" />
+    <link rel="stylesheet" href="./style.css?v=3" />
   </head>
   <body>
     <div id="app">
@@ -149,12 +149,20 @@
         </div>
 
         <div id="play-screen" class="content-screen hidden">
-          <div class="play-grid">
-            <div class="main-col">
-              <div class="scorebar">
-                <div id="score-1" class="score-chip"></div>
-                <div id="score-2" class="score-chip"></div>
-                <div id="word-info" class="meta-chip"></div>
+          <div class="play-grid-c">
+            <aside class="team-side team-side-1">
+              <div class="team-head">
+                <span class="team-name team-blue">Синие</span>
+                <b id="score-1" class="team-score team-blue">0</b>
+              </div>
+              <div class="team-caption">мастер и союзник</div>
+              <div id="team-players-1" class="team-players"></div>
+            </aside>
+
+            <div class="main-col center-col">
+              <div class="c-topline">
+                <span id="word-info"></span>
+                <span id="turn-team" class="team-tag"></span>
               </div>
 
               <div id="secret-card" class="secret-card">
@@ -216,16 +224,30 @@
                 <p id="word-end-note" class="muted small"></p>
               </div>
 
+              <details id="host-fold" class="fold host-fold hidden">
+                <summary>Управление игроками</summary>
+                <div id="play-host-actions" class="members"></div>
+              </details>
+
               <div class="history-box">
                 <h3>История слова</h3>
                 <div id="history" class="history" aria-live="polite"></div>
               </div>
             </div>
 
-            <aside class="side-col">
-              <h3>Игроки</h3>
-              <div id="players" class="players"></div>
+            <aside class="team-side team-side-2">
+              <div class="team-head">
+                <span class="team-name team-red">Красные</span>
+                <b id="score-2" class="team-score team-red">0</b>
+              </div>
+              <div class="team-caption">мастер и союзник</div>
+              <div id="team-players-2" class="team-players"></div>
             </aside>
+          </div>
+
+          <div id="play-unseated" class="team-block unseated-block hidden">
+            <h4>Без места</h4>
+            <div id="play-unseated-list" class="team-players"></div>
           </div>
         </div>
 
@@ -274,6 +296,6 @@
 
     <div id="toast" class="toast hidden"></div>
 
-    <script type="module" src="./app.js?v=2"></script>
+    <script type="module" src="./app.js?v=3"></script>
   </body>
 </html>

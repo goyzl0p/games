@@ -892,7 +892,7 @@ function renderLobby() {
       button.className = "seat";
 
       const title = document.createElement("span");
-      title.className = "seat-title";
+      title.className = "seat-title " + (team === 2 ? "team-red" : "team-blue");
       title.textContent = `${teamLabel(team)} · ${roleLabel(role)}`;
 
       const name = document.createElement("span");
@@ -1056,9 +1056,23 @@ function renderPlay() {
   const g = game;
   updateActionState(g);
 
-  $("score-1").textContent = `${teamLabel(1)}: ${scoreOf(g, 1)}`;
-  $("score-2").textContent = `${teamLabel(2)}: ${scoreOf(g, 2)}`;
+  $("score-1").textContent = String(scoreOf(g, 1));
+  $("score-2").textContent = String(scoreOf(g, 2));
   $("word-info").textContent = `Слово №${g.wordNumber || 0}`;
+
+  const teamTag = $("turn-team");
+  const activeTeam = g.activeTeam === 2 ? 2 : 1;
+  if (g.phase === "clue" || g.phase === "guess") {
+    teamTag.textContent = `Ход: ${teamLabel(activeTeam)}`;
+    teamTag.className = `team-tag ${activeTeam === 2 ? "team-red" : "team-blue"}`;
+  } else if (g.phase === "wordEnd") {
+    const winnerTeam = (g.winningTeam || g.revealedWord?.winningTeam) === 2 ? 2 : 1;
+    teamTag.textContent = "Слово угадано";
+    teamTag.className = `team-tag ${winnerTeam === 2 ? "team-red" : "team-blue"}`;
+  } else {
+    teamTag.textContent = "";
+    teamTag.className = "team-tag";
+  }
 
   renderSecret();
   renderTimer();
@@ -1070,17 +1084,13 @@ function renderPlay() {
         ? seatIn(g, g.activeTeam, "ally")
         : null;
   if (g.phase === "clue") {
-    $("turn-status").textContent = `Ход ${teamLabel(g.activeTeam)} · мастер ${
-      actor?.name || "—"
-    }: ждём ассоциацию.`;
+    $("turn-status").textContent = `Мастер ${actor?.name || "—"}: ждём ассоциацию.`;
   } else if (g.phase === "guess") {
-    $("turn-status").textContent = `Ход ${teamLabel(g.activeTeam)} · союзник ${
-      actor?.name || "—"
-    }: ждём отгадку.`;
+    $("turn-status").textContent = `Союзник ${actor?.name || "—"}: ждём отгадку.`;
   } else {
-    $("turn-status").textContent = `Слово угадано. Очко получает ${teamLabel(
+    $("turn-status").textContent = `Очко получает команда «${teamLabel(
       g.winningTeam || g.revealedWord?.winningTeam
-    )}.`;
+    )}».`;
   }
 
   const member = memberMe(g);
@@ -1142,9 +1152,9 @@ function renderPlay() {
     const revealed = g.revealedWord || {};
     $("word-end-word").textContent = revealed.word ? itemLabel(revealed) : "—";
     const winner = revealed.winningTeam || g.winningTeam;
-    let text = `Очко получает ${teamLabel(winner)}.`;
+    let text = `Очко получает команда «${teamLabel(winner)}».`;
     if (revealed.guessedBy) {
-      text = `${teamLabel(winner)} · ${revealed.guessedBy.name} назвал(а) слово.`;
+      text = `Команда «${teamLabel(winner)}» · ${revealed.guessedBy.name} назвал(а) слово.`;
       if (revealed.accepted) text += " Засчитано мастерами.";
     }
     $("word-end-winner").textContent = text;
@@ -1265,83 +1275,91 @@ function renderHistory() {
   box.scrollTop = box.scrollHeight;
 }
 
-function renderPlayers() {
-  const g = game;
-  const box = $("players");
-  if (!g) {
-    box.replaceChildren();
-    return;
-  }
-  const amHost = g.hostId === me.id;
-  const fragment = document.createDocumentFragment();
-  for (const team of [1, 2]) {
-    const block = document.createElement("div");
-    block.className = "team-block";
-    const heading = document.createElement("h4");
-    heading.textContent = teamLabel(team);
-    block.append(heading);
-    for (const role of ["master", "ally"]) {
-      const player = seatIn(g, team, role);
-      const row = document.createElement("div");
-      row.className = "player-row";
-      if (player?.id === me.id) row.classList.add("me");
-      if (!player || !player.online) row.classList.add("offline");
+function renderTeamPlayers(g, team, box) {
+  box.replaceChildren();
+  for (const role of ["master", "ally"]) {
+    const player = seatIn(g, team, role);
+    const row = document.createElement("div");
+    row.className = "player-row";
+    if (player?.id === me.id) row.classList.add("me");
+    if (!player || !player.online) row.classList.add("offline");
 
-      const roleEl = document.createElement("span");
-      roleEl.className = "player-role";
-      roleEl.textContent = roleLabel(role);
+    const roleEl = document.createElement("span");
+    roleEl.className = "player-role";
+    roleEl.textContent = roleLabel(role);
 
-      const nameEl = document.createElement("span");
-      nameEl.className = "player-name";
+    const nameEl = document.createElement("span");
+    nameEl.className = "player-name";
 
-      if (player) {
-        let label = player.name + (player.id === me.id ? " (вы)" : "");
-        if (g.hostId === player.id) label += " · хост";
-        nameEl.textContent = label;
-        row.append(roleEl, nameEl);
-        if (!player.online) {
-          const online = document.createElement("span");
-          online.className = "player-online";
-          online.textContent = "нет связи";
-          row.append(online);
-        }
-        if (amHost && player.id !== me.id) row.append(hostControls(g, player));
-      } else {
-        nameEl.textContent = "место свободно";
-        row.append(roleEl, nameEl);
-      }
-      block.append(row);
-    }
-    fragment.append(block);
-  }
-
-  const unseated = (g.players || []).filter((player) => !player.team || !player.role);
-  if (unseated.length) {
-    const block = document.createElement("div");
-    block.className = "team-block";
-    const heading = document.createElement("h4");
-    heading.textContent = "Без места";
-    block.append(heading);
-    for (const player of unseated) {
-      const row = document.createElement("div");
-      row.className = "player-row" + (player.id === me.id ? " me" : "");
-      const nameEl = document.createElement("span");
-      nameEl.className = "player-name";
-      nameEl.textContent = player.name + (player.id === me.id ? " (вы)" : "");
-      row.append(nameEl);
+    if (player) {
+      let label = player.name + (player.id === me.id ? " (вы)" : "");
+      if (g.hostId === player.id) label += " · хост";
+      nameEl.textContent = label;
+      row.append(roleEl, nameEl);
       if (!player.online) {
         const online = document.createElement("span");
         online.className = "player-online";
         online.textContent = "нет связи";
         row.append(online);
       }
-      if (amHost && player.id !== me.id) row.append(hostControls(g, player));
-      block.append(row);
+    } else {
+      nameEl.textContent = "место свободно";
+      row.append(roleEl, nameEl);
     }
-    fragment.append(block);
+    box.append(row);
+  }
+}
+
+function renderPlayers() {
+  const g = game;
+  if (!g) return;
+  renderTeamPlayers(g, 1, $("team-players-1"));
+  renderTeamPlayers(g, 2, $("team-players-2"));
+
+  const unseated = (g.players || []).filter((player) => !player.team || !player.role);
+  const unseatedBox = $("play-unseated");
+  unseatedBox.classList.toggle("hidden", !unseated.length);
+  const unseatedList = $("play-unseated-list");
+  unseatedList.replaceChildren();
+  for (const player of unseated) {
+    const row = document.createElement("div");
+    row.className = "player-row" + (player.id === me.id ? " me" : "");
+    const nameEl = document.createElement("span");
+    nameEl.className = "player-name";
+    nameEl.textContent = player.name + (player.id === me.id ? " (вы)" : "");
+    row.append(nameEl);
+    if (!player.online) {
+      const online = document.createElement("span");
+      online.className = "player-online";
+      online.textContent = "нет связи";
+      row.append(online);
+    }
+    unseatedList.append(row);
   }
 
-  box.replaceChildren(fragment);
+  const fold = $("host-fold");
+  const actions = $("play-host-actions");
+  const amHost = g.hostId === me.id;
+  fold.classList.toggle("hidden", !amHost);
+  actions.replaceChildren();
+  if (!amHost) return;
+  const others = (g.players || []).filter((player) => player.id !== me.id);
+  for (const player of others) {
+    const row = document.createElement("div");
+    row.className = "member-row";
+    const name = document.createElement("span");
+    name.className = "name";
+    let label = player.name;
+    if (player.team && player.role) {
+      label += ` · ${teamLabel(player.team)} · ${roleLabel(player.role)}`;
+    } else {
+      label += " · без места";
+    }
+    if (!player.online) label += " · нет связи";
+    name.textContent = label;
+    row.append(name, hostControls(g, player));
+    actions.append(row);
+  }
 }
 
 function renderResults() {
@@ -1349,13 +1367,13 @@ function renderResults() {
   const scores = { 1: scoreOf(g, 1), 2: scoreOf(g, 2) };
   const winnerTeam = g.winningTeam || (scores[1] >= scores[2] ? 1 : 2);
   $("results-title").textContent = "Результаты";
-  $("results-winner").textContent = `Победила ${teamLabel(winnerTeam)}.`;
+  $("results-winner").textContent = `Победила команда «${teamLabel(winnerTeam)}».`;
 
   const scoreBox = $("results-score");
   scoreBox.replaceChildren();
   for (const team of [1, 2]) {
     const row = document.createElement("div");
-    row.className = "results-score-row";
+    row.className = `results-score-row ${team === 2 ? "team-red" : "team-blue"}`;
     const name = document.createElement("span");
     name.textContent = teamLabel(team) + (team === winnerTeam ? " · победитель" : "");
     const value = document.createElement("b");

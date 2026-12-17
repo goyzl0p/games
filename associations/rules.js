@@ -49,7 +49,7 @@ export function itemLabel(item) {
 }
 
 export function teamLabel(team) {
-  return team === 2 ? "Команда 2" : "Команда 1";
+  return team === 2 ? "Красные" : "Синие";
 }
 
 export function roleLabel(role) {
