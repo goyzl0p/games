@@ -12,7 +12,18 @@ export const GAME = {
     targetScore: 5,
     turnSeconds: 60,
   },
-  packFiles: ["./packs/geography.json", "./packs/dota2.json"],
+  packFiles: [
+    "./packs/geography.json",
+    "./packs/dota2.json",
+    "./packs/abstract.json",
+    "./packs/animals.json",
+    "./packs/brands.json",
+    "./packs/food.json",
+    "./packs/movies.json",
+    "./packs/objects.json",
+    "./packs/people.json",
+    "./packs/professions.json",
+  ],
 };
 
 const ACTIVE_PHASES = new Set(["clue", "guess"]);

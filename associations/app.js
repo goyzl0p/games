@@ -7,7 +7,7 @@ import {
 } from "../shared/supabase.js";
 import { initTheme } from "../shared/theme.js";
 import { Room } from "./net.js";
-import { Host, GAME, itemLabel, teamLabel, roleLabel } from "./rules.js";
+import { Host, GAME, itemLabel, teamLabel, roleLabel } from "./rules.js?v=4";
 
 const $ = (id) => document.getElementById(id);
 
