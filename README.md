@@ -9,6 +9,7 @@
 | | Game | What it does |
 |:---:|:---|:---|
 | 🐊 | [Crocodile](https://goyzl0p.github.io/games/crocodile/) | Draw and guess with friends in real time |
+| 🗣️ | [Associations 2 on 2](https://goyzl0p.github.io/games/associations/) | Give clues and guess words in two teams |
 
 <div align="center">
 <sub>Static · RU · GitHub Pages</sub>
