@@ -470,8 +470,19 @@ html[data-theme="dark"] {
   content: "▴";
 }
 
-.host-fold .members {
+.fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   padding: 0 10px 10px;
+}
+
+.fold-body h3 {
+  margin-top: 0;
+}
+
+.fold-body p {
+  margin: 6px 0 0;
 }
 
 .unseated-block {
@@ -717,6 +728,30 @@ html[data-theme="dark"] {
   color: var(--muted);
 }
 
+.turn-dot {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+
+.name-edit {
+  flex: 0 0 auto;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.name-edit:hover {
+  color: var(--text);
+}
+
 /* --- results --- */
 
 .results-panel {
@@ -805,6 +840,33 @@ html[data-theme="dark"] {
 
 .seat-options .btn {
   width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+
+.pack-panel {
+  width: min(420px, 100%);
+}
+
+.pack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.pack-list .seg-btn {
+  flex: none;
+  min-height: 42px;
+  text-align: left;
+}
+
+#pack-current,
+#btn-play-pack {
   white-space: normal;
   height: auto;
   min-height: 44px;

@@ -28,7 +28,7 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🗣️%3C/text%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="../shared/theme.css" />
-    <link rel="stylesheet" href="./style.css?v=3" />
+    <link rel="stylesheet" href="./style.css?v=6" />
   </head>
   <body>
     <div id="app">
@@ -127,8 +127,8 @@
 
             <div class="settings-grid">
               <div>
-                <h3>Пак</h3>
-                <div id="pack-options" class="seg"></div>
+                <h3>Тема</h3>
+                <button id="pack-current" class="btn wide" type="button"></button>
               </div>
               <div>
                 <h3>Цель по очкам</h3>
@@ -137,6 +137,10 @@
               <div>
                 <h3>Таймер на действие</h3>
                 <div id="timer-options" class="seg"></div>
+              </div>
+              <div>
+                <h3>Ротация ролей</h3>
+                <div id="rotate-options" class="seg"></div>
               </div>
             </div>
 
@@ -225,8 +229,27 @@
               </div>
 
               <details id="host-fold" class="fold host-fold hidden">
-                <summary>Управление игроками</summary>
-                <div id="play-host-actions" class="members"></div>
+                <summary>Меню игры</summary>
+                <div class="fold-body">
+                  <div>
+                    <h3>Игра</h3>
+                    <div id="play-game-actions" class="action-buttons"></div>
+                  </div>
+                  <div>
+                    <h3>Тема</h3>
+                    <button id="btn-play-pack" class="btn wide" type="button"></button>
+                    <p class="muted small">Новая тема начнётся со следующего слова.</p>
+                  </div>
+                  <div>
+                    <h3>Ротация ролей</h3>
+                    <div id="play-rotate-options" class="seg"></div>
+                    <p class="muted small">Роли в командах меняются после каждого слова.</p>
+                  </div>
+                  <div>
+                    <h3>Игроки</h3>
+                    <div id="play-host-actions" class="members"></div>
+                  </div>
+                </div>
               </details>
 
               <div class="history-box">
@@ -274,6 +297,14 @@
           </div>
         </div>
 
+        <div id="pack-modal" class="overlay-screen hidden">
+          <div class="panel pack-panel">
+            <h2>Тема</h2>
+            <div id="pack-modal-options" class="pack-list"></div>
+            <button id="btn-pack-close" class="btn wide" type="button">Закрыть</button>
+          </div>
+        </div>
+
         <div id="seat-overlay" class="overlay-screen hidden">
           <div class="panel service-panel">
             <h2>Свободное место</h2>
@@ -296,6 +327,6 @@
 
     <div id="toast" class="toast hidden"></div>
 
-    <script type="module" src="./app.js?v=4"></script>
+    <script type="module" src="./app.js?v=7"></script>
   </body>
 </html>

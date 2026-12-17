@@ -11,6 +11,7 @@ export const GAME = {
     packId: "geography",
     targetScore: 5,
     turnSeconds: 60,
+    rotateRoles: false,
   },
   packFiles: [
     "./packs/geography.json",
@@ -145,6 +146,9 @@ function sanitizeSettings(input, base, packMap) {
     }
     if (input.turnSeconds !== undefined && GAME.turnSeconds.includes(Number(input.turnSeconds))) {
       settings.turnSeconds = Number(input.turnSeconds);
+    }
+    if (input.rotateRoles !== undefined) {
+      settings.rotateRoles = !!input.rotateRoles;
     }
   }
   if (packMap.size && !packMap.has(settings.packId)) {
@@ -315,6 +319,7 @@ export class Host {
       turnNumber: 0,
       activeTeam: null,
       startingTeam: 1,
+      wordPackId: null,
       deadline: null,
       paused: false,
       manualPause: false,
@@ -356,6 +361,7 @@ export class Host {
       turnNumber: Math.max(0, parseInt(source.turnNumber, 10) || 0),
       activeTeam: cleanTeam(source.activeTeam),
       startingTeam: source.startingTeam === 2 ? 2 : 1,
+      wordPackId: typeof source.wordPackId === "string" ? source.wordPackId : null,
       deadline: null,
       paused: false,
       manualPause: !!source.manualPause,
@@ -679,19 +685,38 @@ export class Host {
     return item;
   }
 
+  rotateTeamRoles() {
+    for (const team of [1, 2]) {
+      const master = this.seatPlayer(team, "master");
+      const ally = this.seatPlayer(team, "ally");
+      if (master && ally) {
+        master.role = "ally";
+        ally.role = "master";
+      }
+    }
+  }
+
   beginWord({ activeTeam, startingTeam, wordNumber }) {
     this.clearTimer();
+    const state = this.state;
     const item = this.drawWord();
     if (!item) {
       this.sendError(this.me.id, "В выбранном паке нет слов.");
       return;
     }
+    if (
+      state.settings.rotateRoles &&
+      Number(state.wordNumber) > 0 &&
+      Number(wordNumber) > Number(state.wordNumber)
+    ) {
+      this.rotateTeamRoles();
+    }
     this.currentWord = item;
-    const state = this.state;
     state.phase = "clue";
     state.activeTeam = activeTeam;
     state.startingTeam = startingTeam;
     state.wordNumber = wordNumber;
+    state.wordPackId = state.settings.packId;
     state.turnNumber = (Number(state.turnNumber) || 0) + 1;
     state.history = [];
     state.votes = { accept: [], swap: [] };
@@ -832,6 +857,23 @@ export class Host {
       return;
     }
 
+    if (type === "rename") {
+      const name = String(msg.name || "").trim().slice(0, 16);
+      if (!name) {
+        this.sendError(member.id, "Введите имя.");
+        return;
+      }
+      let target = member;
+      if (msg.targetId && msg.targetId !== msg.from) {
+        if (msg.from !== state.hostId) return;
+        target = state.players.find((player) => player.id === msg.targetId);
+        if (!target) return;
+      }
+      target.name = name;
+      this.publish(true);
+      return;
+    }
+
     if (type === "takeSeat") {
       const team = cleanTeam(msg.team);
       const role = cleanRole(msg.role);
@@ -882,6 +924,28 @@ export class Host {
       if (msg.from !== state.hostId) return;
       if (state.phase !== "lobby") return;
       state.settings = sanitizeSettings(msg.settings, state.settings, this.packMap());
+      this.publish(true);
+      return;
+    }
+
+    if (type === "setPack") {
+      if (msg.from !== state.hostId) return;
+      const map = this.packMap();
+      const packId = String(msg.packId || "");
+      if (!map.has(packId)) return;
+      state.settings = sanitizeSettings({ ...state.settings, packId }, state.settings, map);
+      this.queue = [];
+      this.publish(true);
+      return;
+    }
+
+    if (type === "setRotate") {
+      if (msg.from !== state.hostId) return;
+      state.settings = sanitizeSettings(
+        { ...state.settings, rotateRoles: !!msg.rotateRoles },
+        state.settings,
+        this.packMap()
+      );
       this.publish(true);
       return;
     }
@@ -1144,6 +1208,7 @@ export class Host {
     state.turnNumber = 0;
     state.activeTeam = null;
     state.startingTeam = 1;
+    state.wordPackId = null;
     state.history = [];
     state.votes = { accept: [], swap: [] };
     state.revealedWord = null;

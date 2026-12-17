@@ -69,6 +69,18 @@ export class Room {
     this.hooks.onPresence?.([...map.values()]);
   }
 
+  rename(name) {
+    this.me.name = name;
+    if (!this.channel) return;
+    try {
+      this.channel.track({
+        id: this.me.id,
+        name: this.me.name,
+        joinedAt: this.me.joinedAt,
+      });
+    } catch {}
+  }
+
   send(type, data = {}) {
     if (!this.channel) return;
     try {

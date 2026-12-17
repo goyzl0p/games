@@ -7,7 +7,7 @@ import {
 } from "../shared/supabase.js";
 import { initTheme } from "../shared/theme.js";
 import { Room } from "./net.js";
-import { Host, GAME, itemLabel, teamLabel, roleLabel } from "./rules.js?v=4";
+import { Host, GAME, itemLabel, teamLabel, roleLabel } from "./rules.js?v=6";
 
 const $ = (id) => document.getElementById(id);
 
@@ -38,6 +38,7 @@ let pendingRestore = null;
 let restoreTimer = null;
 let joinMode = "main";
 let inviteCode = "";
+let packModalOpen = false;
 
 const hadTabSession = (() => {
   try {
@@ -125,6 +126,18 @@ function canInteract() {
 
 function seatIn(g, team, role) {
   return g?.players?.find((player) => player.team === team && player.role === role) || null;
+}
+
+function activeActor(g) {
+  if (!g) return null;
+  if (g.phase === "clue") return seatIn(g, g.activeTeam, "master");
+  if (g.phase === "guess") return seatIn(g, g.activeTeam, "ally");
+  return null;
+}
+
+function packTitle(g) {
+  const id = g?.wordPackId || g?.settings?.packId;
+  return packMap.get(id)?.title || id || "—";
 }
 
 function allSeatsFilled(g) {
@@ -452,6 +465,7 @@ function startRoom(code, name, { creating = false } = {}) {
   clearError();
   closeService();
   $("pause-overlay").classList.add("hidden");
+  closePackModal();
   clearInputs();
 
   roomCode = code;
@@ -524,6 +538,15 @@ function handlePresence(list) {
 function applyState(next) {
   if (!next) return;
   game = next;
+  const self = (game.players || []).find((player) => player.id === me.id);
+  if (self?.name && self.name !== me.name) {
+    me.name = self.name;
+    writeSession("associations:name", me.name);
+    try {
+      localStorage.setItem("associations:name", me.name);
+    } catch {}
+    net?.rename(me.name);
+  }
   if (game.serverNow) clockOffset = game.serverNow - Date.now();
   if (
     mySecret &&
@@ -588,6 +611,23 @@ function handleIncoming(msg, local) {
       if (host) host.receive(msg);
       return;
   }
+}
+
+function renamePlayer(targetId, value) {
+  const name = String(value || "").trim().slice(0, 16);
+  if (!name) {
+    toast("Введите имя.");
+    return;
+  }
+  if (!targetId || targetId === me.id) {
+    me.name = name;
+    writeSession("associations:name", name);
+    try {
+      localStorage.setItem("associations:name", name);
+    } catch {}
+    net?.rename(name);
+  }
+  sendIntent("rename", targetId ? { targetId, name } : { name });
 }
 
 function sendIntent(type, data = {}) {
@@ -791,7 +831,46 @@ function render() {
   if (showResults) renderResults();
   renderSeatOverlay();
   renderPause();
+  renderPackModal();
   renderHostBar();
+}
+
+function openPackModal() {
+  if (!game || game.hostId !== me.id || !packs.length) return;
+  if (game.phase === "matchEnd") return;
+  packModalOpen = true;
+  renderPackModal();
+}
+
+function closePackModal() {
+  packModalOpen = false;
+  $("pack-modal").classList.add("hidden");
+}
+
+function renderPackModal() {
+  const modal = $("pack-modal");
+  modal.classList.toggle("hidden", !packModalOpen);
+  if (!packModalOpen) return;
+  const box = $("pack-modal-options");
+  box.replaceChildren();
+  const current = game?.settings?.packId;
+  for (const pack of packs) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "seg-btn";
+    button.classList.toggle("active", pack.id === current);
+    button.textContent = pack.title;
+    button.disabled = connStatus !== "online" || isHostMissing();
+    button.addEventListener("click", () => {
+      if (game?.phase === "lobby") {
+        sendIntent("setSettings", { settings: { ...game.settings, packId: pack.id } });
+      } else {
+        sendIntent("setPack", { packId: pack.id });
+      }
+      closePackModal();
+    });
+    box.append(button);
+  }
 }
 
 function renderHostBar() {
@@ -839,6 +918,11 @@ function hostControls(g, player) {
     );
   }
   box.append(
+    makeTinyButton("Имя", "", () => {
+      const value = window.prompt("Новое имя:", player.name);
+      if (value === null) return;
+      renamePlayer(player.id, value);
+    }),
     makeTinyButton("Сделать хостом", "", () => {
       if (!window.confirm(`Передать права хоста игроку ${player.name}?`)) return;
       sendIntent("transferHost", { targetId: player.id });
@@ -978,19 +1062,9 @@ function renderLobby() {
   }
 
   const settings = g?.settings || GAME.defaultSettings;
-  const packOptions = packs.length
-    ? packs.map((pack) => ({ value: pack.id, label: pack.title }))
-    : [
-        { value: "geography", label: "География" },
-        { value: "dota2", label: "Герои Dota 2" },
-      ];
-  renderSeg(
-    $("pack-options"),
-    packOptions,
-    settings.packId,
-    !hostMode || !packs.length,
-    (value) => sendIntent("setSettings", { settings: { ...settings, packId: value } })
-  );
+  const packButton = $("pack-current");
+  packButton.textContent = packMap.get(settings.packId)?.title || settings.packId || "—";
+  packButton.disabled = !hostMode || !packs.length;
   renderSeg(
     $("score-options"),
     GAME.targetScores.map((value) => ({ value, label: String(value) })),
@@ -1007,6 +1081,19 @@ function renderLobby() {
     Number(settings.turnSeconds),
     !hostMode,
     (value) => sendIntent("setSettings", { settings: { ...settings, turnSeconds: value } })
+  );
+  renderSeg(
+    $("rotate-options"),
+    [
+      { value: "1", label: "Каждое слово" },
+      { value: "0", label: "Выкл" },
+    ],
+    settings.rotateRoles ? "1" : "0",
+    !hostMode,
+    (value) =>
+      sendIntent("setSettings", {
+        settings: { ...settings, rotateRoles: value === "1" },
+      })
   );
 
   const start = $("btn-start");
@@ -1058,7 +1145,7 @@ function renderPlay() {
 
   $("score-1").textContent = String(scoreOf(g, 1));
   $("score-2").textContent = String(scoreOf(g, 2));
-  $("word-info").textContent = `Слово №${g.wordNumber || 0}`;
+  $("word-info").textContent = `Тема: ${packTitle(g)} · Слово №${g.wordNumber || 0}`;
 
   const teamTag = $("turn-team");
   const activeTeam = g.activeTeam === 2 ? 2 : 1;
@@ -1077,12 +1164,7 @@ function renderPlay() {
   renderSecret();
   renderTimer();
 
-  const actor =
-    g.phase === "clue"
-      ? seatIn(g, g.activeTeam, "master")
-      : g.phase === "guess"
-        ? seatIn(g, g.activeTeam, "ally")
-        : null;
+  const actor = activeActor(g);
   if (g.phase === "clue") {
     $("turn-status").textContent = `Мастер ${actor?.name || "—"}: ждём ассоциацию.`;
   } else if (g.phase === "guess") {
@@ -1275,8 +1357,25 @@ function renderHistory() {
   box.scrollTop = box.scrollHeight;
 }
 
+function nameEditButton() {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "name-edit";
+  button.title = "Изменить имя";
+  button.setAttribute("aria-label", "Изменить имя");
+  button.textContent = "✎";
+  button.disabled = connStatus !== "online";
+  button.addEventListener("click", () => {
+    const value = window.prompt("Новое имя:", me.name);
+    if (value === null) return;
+    renamePlayer(null, value);
+  });
+  return button;
+}
+
 function renderTeamPlayers(g, team, box) {
   box.replaceChildren();
+  const actor = activeActor(g);
   for (const role of ["master", "ally"]) {
     const player = seatIn(g, team, role);
     const row = document.createElement("div");
@@ -1295,7 +1394,15 @@ function renderTeamPlayers(g, team, box) {
       let label = player.name + (player.id === me.id ? " (вы)" : "");
       if (g.hostId === player.id) label += " · хост";
       nameEl.textContent = label;
+      if (actor?.id === player.id) {
+        const dot = document.createElement("span");
+        dot.className = "turn-dot";
+        dot.title = "Ходит";
+        dot.setAttribute("aria-label", "Ходит");
+        row.append(dot);
+      }
       row.append(roleEl, nameEl);
+      if (player.id === me.id) row.append(nameEditButton());
       if (!player.online) {
         const online = document.createElement("span");
         online.className = "player-online";
@@ -1328,6 +1435,7 @@ function renderPlayers() {
     nameEl.className = "player-name";
     nameEl.textContent = player.name + (player.id === me.id ? " (вы)" : "");
     row.append(nameEl);
+    if (player.id === me.id) row.append(nameEditButton());
     if (!player.online) {
       const online = document.createElement("span");
       online.className = "player-online";
@@ -1343,6 +1451,43 @@ function renderPlayers() {
   fold.classList.toggle("hidden", !amHost);
   actions.replaceChildren();
   if (!amHost) return;
+
+  const gameActions = $("play-game-actions");
+  gameActions.replaceChildren();
+  const busy = connStatus !== "online" || isHostMissing();
+  const pause = document.createElement("button");
+  pause.type = "button";
+  pause.className = "btn";
+  pause.textContent = g.manualPause ? "Продолжить игру" : "Остановить игру";
+  pause.disabled = busy;
+  pause.addEventListener("click", () =>
+    sendIntent("setPause", { paused: !g.manualPause })
+  );
+  const stop = document.createElement("button");
+  stop.type = "button";
+  stop.className = "btn danger";
+  stop.textContent = "Завершить партию";
+  stop.disabled = busy;
+  stop.addEventListener("click", () => {
+    if (!window.confirm("Завершить партию и вернуть всех в лобби?")) return;
+    sendIntent("toLobby");
+  });
+  gameActions.append(pause, stop);
+
+  const playPack = $("btn-play-pack");
+  playPack.textContent = packMap.get(g.settings?.packId)?.title || g.settings?.packId || "—";
+  playPack.disabled = busy || !packs.length;
+  renderSeg(
+    $("play-rotate-options"),
+    [
+      { value: "1", label: "Каждое слово" },
+      { value: "0", label: "Выкл" },
+    ],
+    g.settings?.rotateRoles ? "1" : "0",
+    busy,
+    (value) => sendIntent("setRotate", { rotateRoles: value === "1" })
+  );
+
   const others = (g.players || []).filter((player) => player.id !== me.id);
   for (const player of others) {
     const row = document.createElement("div");
@@ -1508,6 +1653,7 @@ async function leaveRoom({ notify = true, keepCode = false } = {}) {
   clearInputs();
   closeService();
   $("pause-overlay").classList.add("hidden");
+  closePackModal();
   try {
     sessionStorage.removeItem("associations:joinedAt");
   } catch {}
@@ -1596,6 +1742,12 @@ function init() {
   $("btn-quit").addEventListener("click", () => leaveRoom());
 
   $("btn-start").addEventListener("click", () => sendIntent("start"));
+  $("pack-current").addEventListener("click", openPackModal);
+  $("btn-play-pack").addEventListener("click", openPackModal);
+  $("btn-pack-close").addEventListener("click", closePackModal);
+  $("pack-modal").addEventListener("click", (event) => {
+    if (event.target === $("pack-modal")) closePackModal();
+  });
 
   $("btn-pause").addEventListener("click", () =>
     sendIntent("setPause", { paused: !game?.manualPause })
