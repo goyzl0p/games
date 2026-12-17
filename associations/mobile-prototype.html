@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f4f1" />
+    <title>Ассоциации · вариант C на смартфоне</title>
+    <script>
+      (function () {
+        var t = null;
+        try {
+          t = localStorage.getItem("games_theme_v1");
+        } catch (e) {}
+        if (t !== "dark" && t !== "light") {
+          t =
+            window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        }
+        document.documentElement.setAttribute("data-theme", t);
+      })();
+    </script>
+    <link rel="stylesheet" href="../shared/theme.css" />
+    <style>
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Rubik", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      .page {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 18px 14px 28px;
+      }
+
+      .page-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 8px;
+      }
+
+      .page-head h1 {
+        margin: 0;
+        font-size: 20px;
+        letter-spacing: -0.02em;
+      }
+
+      .page-head .spacer {
+        flex: 1;
+      }
+
+      .page-note {
+        margin: 0 0 18px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.45;
+      }
+
+      .phones {
+        display: flex;
+        gap: 28px;
+        justify-content: center;
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+
+      .phone-col {
+        width: min(390px, 100%);
+      }
+
+      .phone-caption {
+        margin: 0 0 8px;
+        color: var(--muted);
+        font-size: 13px;
+        text-align: center;
+      }
+
+      .phone-caption b {
+        color: var(--text);
+      }
+
+      .phone {
+        --phone-frame: #1c1c1c;
+        width: 100%;
+        border: 10px solid var(--phone-frame);
+        border-radius: 44px;
+        background: var(--card);
+        overflow: hidden;
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.2);
+      }
+
+      html[data-theme="dark"] .phone {
+        --phone-frame: #3a3a3a;
+      }
+
+      .phone-status {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px 20px 4px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      .phone-app {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 4px 12px 14px;
+      }
+
+      .m-topbar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 40px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .m-topbar .code {
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+      }
+
+      .m-topbar .spacer {
+        flex: 1;
+      }
+
+      .m-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--ok);
+      }
+
+      .m-topbar .btn.tiny {
+        height: 30px;
+        padding: 0 8px;
+        font-size: 12px;
+      }
+
+      .m-topbar .theme-btn {
+        width: 30px;
+        height: 30px;
+      }
+
+      .m-teams {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .m-team {
+        min-width: 0;
+        padding: 8px 9px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+      }
+
+      .m-team-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 4px;
+      }
+
+      .m-team-head span {
+        color: var(--muted);
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+      }
+
+      .m-team-head b {
+        font-size: 24px;
+        line-height: 1;
+      }
+
+      .m-player {
+        display: flex;
+        align-items: baseline;
+        gap: 5px;
+        padding: 2px 0;
+        font-size: 12px;
+      }
+
+      .m-player .role {
+        flex: 0 0 42px;
+        color: var(--muted);
+        font-size: 10.5px;
+      }
+
+      .m-player .name {
+        flex: 1;
+        min-width: 0;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+
+      .m-player .host-mark,
+      .m-player .me-mark {
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 400;
+      }
+
+      .m-secret {
+        padding: 14px 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+        text-align: center;
+      }
+
+      .m-secret small {
+        display: block;
+        margin-bottom: 4px;
+        color: var(--muted);
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      .m-secret b {
+        font-size: 30px;
+        overflow-wrap: anywhere;
+      }
+
+      .m-turn {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 10px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+      }
+
+      .m-turn .text {
+        flex: 1;
+        min-width: 0;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+
+      .m-turn .text small {
+        display: block;
+        margin-top: 2px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 400;
+      }
+
+      .m-timer {
+        flex: 0 0 auto;
+        min-width: 54px;
+        padding: 5px 7px;
+        border-radius: 8px;
+        background: var(--accent-soft);
+        font-size: 13px;
+        font-weight: 700;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .m-action {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+      }
+
+      .m-action input {
+        height: 46px;
+        font-size: 16px;
+      }
+
+      .m-action .btn {
+        height: 44px;
+      }
+
+      .m-primary {
+        width: 100%;
+      }
+
+      .m-two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .m-two .btn {
+        padding: 0 8px;
+        font-size: 13px;
+      }
+
+      .m-links {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .m-links .btn {
+        flex: 1 1 90px;
+        height: 34px;
+        padding: 0 8px;
+        font-size: 12px;
+      }
+
+      .m-note {
+        margin: 0;
+        color: var(--muted);
+        font-size: 11.5px;
+        line-height: 1.35;
+      }
+
+      .m-fold {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--card);
+        color: var(--text);
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .m-fold span:last-child {
+        color: var(--muted);
+        font-weight: 400;
+      }
+
+      .m-history {
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+      }
+
+      .m-history h3 {
+        margin-bottom: 6px;
+      }
+
+      .m-hist-row {
+        display: flex;
+        gap: 4px 6px;
+        flex-wrap: wrap;
+        margin-top: 5px;
+        padding: 6px 8px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+        font-size: 12px;
+        line-height: 1.3;
+      }
+
+      .m-hist-row .meta {
+        color: var(--muted);
+        font-size: 10.5px;
+      }
+
+      .m-hist-row .text {
+        font-weight: 600;
+      }
+
+      @media (max-width: 460px) {
+        .page {
+          padding: 10px;
+        }
+
+        .phone {
+          border: 0;
+          border-radius: 0;
+          box-shadow: none;
+        }
+
+        .phone-status {
+          display: none;
+        }
+
+        .phone-app {
+          padding: 6px 0 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <div class="page-head">
+        <h1>Ассоциации · вариант C на смартфоне</h1>
+        <div class="spacer"></div>
+        <button class="theme-btn" type="button">🌙</button>
+      </div>
+      <p class="page-note">
+        Команды сверху двумя карточками, слово и кнопки по центру, история ниже.
+        Второстепенные действия и права хоста свёрнуты в строки. Показаны два
+        состояния: мастер даёт подсказку и союзник отвечает.
+      </p>
+
+      <div class="phones">
+        <div class="phone-col">
+          <p class="phone-caption"><b>Мастер и хост</b> · фаза подсказки</p>
+          <div class="phone">
+            <div class="phone-status">
+              <span>12:30</span>
+              <span>4G · 82%</span>
+            </div>
+            <div class="phone-app">
+              <div class="m-topbar">
+                <span class="code">ABCD</span>
+                <span class="m-dot"></span>
+                <span class="spacer"></span>
+                <button class="btn tiny" type="button">Ссылка</button>
+                <button class="theme-btn" type="button">🌙</button>
+                <button class="btn tiny ghost" type="button">Выйти</button>
+              </div>
+
+              <div class="m-teams">
+                <div class="m-team">
+                  <div class="m-team-head">
+                    <span>Команда 1</span>
+                    <b>2</b>
+                  </div>
+                  <div class="m-player">
+                    <span class="role">мастер</span>
+                    <span class="name">Аня <span class="me-mark">(вы)</span></span>
+                  </div>
+                  <div class="m-player">
+                    <span class="role">союзник</span>
+                    <span class="name">Игорь</span>
+                  </div>
+                </div>
+                <div class="m-team">
+                  <div class="m-team-head">
+                    <span>Команда 2</span>
+                    <b>1</b>
+                  </div>
+                  <div class="m-player">
+                    <span class="role">мастер</span>
+                    <span class="name">Олег</span>
+                  </div>
+                  <div class="m-player">
+                    <span class="role">союзник</span>
+                    <span class="name">Маша</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="m-secret">
+                <small>Секретное слово</small>
+                <b>Гималаи</b>
+              </div>
+
+              <div class="m-turn">
+                <div class="text">
+                  Ход Команды 1 · мастер Аня
+                  <small>ждём ассоциацию</small>
+                </div>
+                <div class="m-timer">42с</div>
+              </div>
+
+              <div class="m-action">
+                <input value="" placeholder="Одно слово, без имён" />
+                <button class="btn primary m-primary" type="button">Отправить</button>
+                <div class="m-two">
+                  <button class="btn danger" type="button">Нарушение</button>
+                  <button class="btn" type="button">Засчитать</button>
+                </div>
+                <div class="m-two">
+                  <button class="btn" type="button">Сменить слово</button>
+                  <button class="btn" type="button">Пауза</button>
+                </div>
+                <div class="m-links">
+                  <button class="btn tiny" type="button">В лобби</button>
+                  <button class="btn tiny" type="button">Игроки (4)</button>
+                </div>
+                <p class="m-note">
+                  Нарушение заменит слово. Ход останется у этой команды.
+                </p>
+              </div>
+
+              <div class="m-fold">
+                <span>Управление игроками</span>
+                <span>▾</span>
+              </div>
+
+              <div class="m-history">
+                <h3>История слова</h3>
+                <div class="m-hist-row">
+                  <span class="meta">К1 · мастер · Аня:</span>
+                  <span class="text">Горы</span>
+                </div>
+                <div class="m-hist-row">
+                  <span class="meta">К1 · союзник · Игорь:</span>
+                  <span class="text">Кавказ</span>
+                </div>
+                <div class="m-hist-row">
+                  <span class="meta">К2 · мастер · Олег:</span>
+                  <span class="text">Непал</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="phone-col">
+          <p class="phone-caption"><b>Союзник</b> · фаза ответа</p>
+          <div class="phone">
+            <div class="phone-status">
+              <span>12:30</span>
+              <span>4G · 82%</span>
+            </div>
+            <div class="phone-app">
+              <div class="m-topbar">
+                <span class="code">ABCD</span>
+                <span class="m-dot"></span>
+                <span class="spacer"></span>
+                <button class="btn tiny" type="button">Ссылка</button>
+                <button class="theme-btn" type="button">🌙</button>
+                <button class="btn tiny ghost" type="button">Выйти</button>
+              </div>
+
+              <div class="m-teams">
+                <div class="m-team">
+                  <div class="m-team-head">
+                    <span>Команда 1</span>
+                    <b>2</b>
+                  </div>
+                  <div class="m-player">
+                    <span class="role">мастер</span>
+                    <span class="name">Аня</span>
+                  </div>
+                  <div class="m-player">
+                    <span class="role">союзник</span>
+                    <span class="name">Игорь <span class="me-mark">(вы)</span></span>
+                  </div>
+                </div>
+                <div class="m-team">
+                  <div class="m-team-head">
+                    <span>Команда 2</span>
+                    <b>1</b>
+                  </div>
+                  <div class="m-player">
+                    <span class="role">мастер</span>
+                    <span class="name">Олег</span>
+                  </div>
+                  <div class="m-player">
+                    <span class="role">союзник</span>
+                    <span class="name">Маша</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="m-turn">
+                <div class="text">
+                  Ход Команды 1 · союзник Игорь
+                  <small>ждём отгадку</small>
+                </div>
+                <div class="m-timer">38с</div>
+              </div>
+
+              <div class="m-action">
+                <input value="" placeholder="Одно название" />
+                <button class="btn primary m-primary" type="button">Ответить</button>
+                <p class="m-note">
+                  Назовите один вариант. Без запятых, слэшей и слова «или».
+                </p>
+              </div>
+
+              <div class="m-history">
+                <h3>История слова</h3>
+                <div class="m-hist-row">
+                  <span class="meta">К1 · мастер · Аня:</span>
+                  <span class="text">Горы</span>
+                </div>
+                <div class="m-hist-row">
+                  <span class="meta">К1 · союзник · Игорь:</span>
+                  <span class="text">Кавказ</span>
+                </div>
+                <div class="m-hist-row">
+                  <span class="meta">К2 · мастер · Олег:</span>
+                  <span class="text">Непал</span>
+                </div>
+              </div>
+
+              <div class="m-fold">
+                <span>Игроки и ссылка</span>
+                <span>▾</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var root = document.documentElement;
+
+        function paintTheme() {
+          var dark = root.getAttribute("data-theme") === "dark";
+          document.querySelectorAll(".theme-btn").forEach(function (button) {
+            button.textContent = dark ? "☀️" : "🌙";
+          });
+        }
+
+        document.querySelectorAll(".theme-btn").forEach(function (button) {
+          button.addEventListener("click", function () {
+            var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+            root.setAttribute("data-theme", next);
+            try {
+              localStorage.setItem("games_theme_v1", next);
+            } catch (e) {}
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute("content", next === "dark" ? "#121212" : "#f5f4f1");
+            paintTheme();
+          });
+        });
+
+        paintTheme();
+      })();
+    </script>
+  </body>
+</html>
