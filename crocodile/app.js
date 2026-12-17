@@ -5,6 +5,7 @@ import {
   SUPABASE_ANON_KEY,
   createSupabase,
 } from "../shared/supabase.js";
+import { initTheme } from "../shared/theme.js";
 import { WORD_THEMES } from "./words.js";
 import { Room } from "./net.js";
 import { Host } from "./host.js";
@@ -791,6 +792,8 @@ function updateTools() {
 // --- запуск ---
 
 function init() {
+  initTheme();
+
   if (!CONFIG_OK) {
     joinError("Вставьте SUPABASE_URL и SUPABASE_ANON_KEY в shared/supabase.js.");
     $("btn-create").disabled = true;

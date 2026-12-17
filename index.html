@@ -3,46 +3,34 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#f4efe6">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f5f4f1">
 <title>Игры</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='.9em' font-size='55'%3E🎮%3C/text%3E%3C/svg%3E">
 <link rel="preload" href="fonts/Rubik-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-<script>document.documentElement.classList.add('js');</script>
 <script>
 (function(){var t=null;try{t=localStorage.getItem('games_theme_v1');}catch(e){}if(t!=='dark'&&t!=='light'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}document.documentElement.setAttribute('data-theme',t);})();
 </script>
+<link rel="stylesheet" href="shared/theme.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div class="shell">
-  <div class="head">
+  <header class="head">
     <div class="topbar">
-      <div class="tools">
-        <div class="lang-switch" id="lang-switch" role="group" aria-label="Language / Язык">
-          <button class="flag-btn" type="button" data-lang="ru" title="Русский" aria-label="Русский"><span>RU</span></button>
-          <button class="flag-btn" type="button" data-lang="en" title="English" aria-label="English"><span>US</span></button>
-        </div>
-        <button class="theme-btn" id="btn-theme" type="button" title="Тёмная тема" aria-label="Тёмная тема">🌙</button>
-      </div>
-      <div class="squares" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="word">Игры</div>
+      <button class="theme-btn" type="button">🌙</button>
     </div>
-    <div class="word">Игры</div>
-    <div class="subtitle" data-i18n="subtitle">Игры с друзьями</div>
-    <div class="rule"></div>
-  </div>
-
-  <div class="band" aria-hidden="true"><div class="track"><span>🐊 &nbsp; ✏️ &nbsp; 🎲 &nbsp; 🎮 &nbsp;</span><span>🐊 &nbsp; ✏️ &nbsp; 🎲 &nbsp; 🎮 &nbsp;</span><span>🐊 &nbsp; ✏️ &nbsp; 🎲 &nbsp; 🎮 &nbsp;</span><span>🐊 &nbsp; ✏️ &nbsp; 🎲 &nbsp; 🎮 &nbsp;</span></div></div>
+    <div class="subtitle">Игры с друзьями</div>
+  </header>
 
   <main class="list">
-    <a class="item" style="--i:0" href="crocodile/">
+    <a class="item" href="crocodile/">
       <span class="icon">🐊</span>
-      <span class="name" data-i18n="crocodileName">Крокодил</span>
+      <span class="name">Крокодил</span>
       <span class="chev">→</span>
     </a>
   </main>
 </div>
-<script src="js/app.js"></script>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>

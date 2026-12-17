@@ -11,7 +11,7 @@
 | 🐊 | [Crocodile](https://goyzl0p.github.io/games/crocodile/) | Draw and guess with friends in real time |
 
 <div align="center">
-<sub>Static · RU / EN · GitHub Pages</sub>
+<sub>Static · RU · GitHub Pages</sub>
 </div>
 
 ## Publish
@@ -26,6 +26,8 @@ The repository root is the site root. GitHub Pages serves these paths:
 3. Set **Source** to **Deploy from a branch**, branch **main**, folder **/ (root)**.
 
 Each game is a folder with its own `index.html`. All links inside a game are relative, so the folder works at any path.
+
+The shared design tokens and theme switch live in `shared/theme.css` and `shared/theme.js`. Games use only the Russian interface and keep the light and dark theme.
 
 ## Supabase for many games
 
