@@ -641,6 +641,10 @@ html[data-theme="dark"] {
   overflow-wrap: anywhere;
 }
 
+.hist-row.guess {
+  background: var(--accent-soft);
+}
+
 .hist-row .hist-meta {
   color: var(--muted);
   font-size: 12px;
