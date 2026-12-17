@@ -53,13 +53,20 @@
       }
 
       .proto-tabs {
+        position: sticky;
+        top: 0;
+        z-index: 10;
         display: flex;
         gap: 6px;
         flex-wrap: wrap;
         margin-bottom: 16px;
+        padding: 8px 0;
+        background: var(--bg);
       }
 
       .tab-btn {
+        display: inline-flex;
+        align-items: center;
         min-height: 38px;
         padding: 6px 12px;
         border: 1px solid var(--line);
@@ -69,20 +76,18 @@
         font-family: inherit;
         font-size: 13px;
         font-weight: 600;
+        text-decoration: none;
         cursor: pointer;
       }
 
-      .tab-btn.active {
+      .tab-btn:hover {
         border-color: var(--text);
-        background: var(--accent-soft);
       }
 
       .variant {
-        display: none;
-      }
-
-      .variant.active {
         display: block;
+        margin-bottom: 34px;
+        scroll-margin-top: 64px;
       }
 
       .variant-note {
@@ -614,16 +619,14 @@
       </div>
 
       <div class="proto-tabs">
-        <button class="tab-btn active" type="button" data-tab="a">A · Две колонки</button>
-        <button class="tab-btn" type="button" data-tab="b">
-          B · Один столбец и пульт снизу
-        </button>
-        <button class="tab-btn" type="button" data-tab="c">C · Командная доска</button>
-        <button class="tab-btn" type="button" data-tab="d">D · Компактный экран</button>
+        <a class="tab-btn" href="#variant-a">A · Две колонки</a>
+        <a class="tab-btn" href="#variant-b">B · Один столбец и пульт снизу</a>
+        <a class="tab-btn" href="#variant-c">C · Командная доска</a>
+        <a class="tab-btn" href="#variant-d">D · Компактный экран</a>
       </div>
 
       <!-- A -->
-      <section class="variant active" data-variant="a">
+      <section class="variant" id="variant-a" data-variant="a">
         <p class="variant-note">
           <b>A. Две колонки.</b> Основное действие слева, игроки и права хоста справа.
           Знакомо по текущей версии. На телефоне правая колонка уходит вниз.
@@ -734,7 +737,7 @@
       </section>
 
       <!-- B -->
-      <section class="variant" data-variant="b">
+      <section class="variant" id="variant-b" data-variant="b">
         <p class="variant-note">
           <b>B. Один столбец и пульт снизу.</b> Всё по центру. Кнопки и поле ввода
           закреплены внизу, под большим пальцем. Игроки показаны строкой чипов.
@@ -814,7 +817,7 @@
       </section>
 
       <!-- C -->
-      <section class="variant" data-variant="c">
+      <section class="variant" id="variant-c" data-variant="c">
         <p class="variant-note">
           <b>C. Командная доска.</b> Команды по бокам, ход и кнопки в центре. Сразу
           видно, кто в какой команде и у кого сколько очков.
@@ -928,7 +931,7 @@
       </section>
 
       <!-- D -->
-      <section class="variant" data-variant="d">
+      <section class="variant" id="variant-d" data-variant="d">
         <p class="variant-note">
           <b>D. Компактный экран.</b> Узкая колонка как на телефоне. Сверху счёт и
           ход, ниже слово и крупные кнопки. История и игроки свёрнуты в ссылки.
@@ -987,21 +990,32 @@
       </section>
     </div>
 
-    <script type="module">
-      import { initTheme } from "../shared/theme.js";
+    <script>
+      (function () {
+        var root = document.documentElement;
 
-      initTheme();
+        function paintTheme() {
+          var dark = root.getAttribute("data-theme") === "dark";
+          document.querySelectorAll(".theme-btn").forEach(function (button) {
+            button.textContent = dark ? "☀️" : "🌙";
+          });
+        }
 
-      const tabs = document.querySelectorAll(".tab-btn");
-      const variants = document.querySelectorAll(".variant");
-      tabs.forEach((tab) => {
-        tab.addEventListener("click", () => {
-          tabs.forEach((item) => item.classList.toggle("active", item === tab));
-          variants.forEach((item) =>
-            item.classList.toggle("active", item.dataset.variant === tab.dataset.tab)
-          );
+        document.querySelectorAll(".theme-btn").forEach(function (button) {
+          button.addEventListener("click", function () {
+            var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+            root.setAttribute("data-theme", next);
+            try {
+              localStorage.setItem("games_theme_v1", next);
+            } catch (e) {}
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute("content", next === "dark" ? "#121212" : "#f5f4f1");
+            paintTheme();
+          });
         });
-      });
+
+        paintTheme();
+      })();
     </script>
   </body>
 </html>
