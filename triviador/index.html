@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#f5f4f1" />
+    <title>Тривиадор</title>
+    <script>
+      (function () {
+        var t = null;
+        try {
+          t = localStorage.getItem("games_theme_v1");
+        } catch (e) {}
+        if (t !== "dark" && t !== "light") {
+          t =
+            window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        }
+        document.documentElement.setAttribute("data-theme", t);
+      })();
+    </script>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🧭%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="../shared/theme.css" />
+    <link rel="stylesheet" href="./css/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <section id="screen-join" class="screen join-screen">
+        <button class="theme-btn corner" type="button">🌙</button>
+        <div class="join-card">
+          <div class="brand"><span>🧭</span> Тривиадор</div>
+          <p class="muted small join-lead">
+            Викторина с захватом земель. Три игрока, столицы, расширение и пять
+            раундов битв.
+          </p>
+
+          <div id="join-invite" class="invite-head hidden">
+            <p class="invite-kicker">Комната</p>
+            <div id="invite-code" class="invite-code"></div>
+            <p class="invite-text">Вас пригласили в игру.</p>
+          </div>
+
+          <label class="field">
+            <span>Имя</span>
+            <input
+              id="nickname"
+              maxlength="16"
+              autocomplete="nickname"
+              placeholder="Как вас звать?"
+            />
+          </label>
+
+          <div id="join-main" class="join-actions">
+            <button id="btn-create" class="btn primary wide" type="button">
+              Создать комнату
+            </button>
+            <button id="btn-join-toggle" class="btn wide" type="button">
+              Войти по коду
+            </button>
+            <div id="join-code-row" class="join-row hidden">
+              <input
+                id="room-code"
+                maxlength="8"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Код комнаты"
+              />
+              <button id="btn-join" class="btn primary" type="button">Войти</button>
+            </div>
+            <button id="btn-solo" class="btn ghost wide" type="button">
+              Играть с ботами
+            </button>
+          </div>
+
+          <div id="join-invite-actions" class="join-actions hidden">
+            <button id="btn-join-invite" class="btn primary wide" type="button">
+              Присоединиться
+            </button>
+          </div>
+
+          <p id="join-error" class="error hidden"></p>
+          <p id="packs-error" class="error hidden"></p>
+        </div>
+      </section>
+
+      <section id="screen-game" class="screen hidden">
+        <header class="topbar">
+          <div class="room">
+            <span class="logo">🧭</span>
+            <span class="muted room-word">комната</span>
+            <b id="room-label">—</b>
+            <button id="btn-copy" class="btn tiny" type="button">Ссылка</button>
+          </div>
+          <div id="status" class="status">подключение…</div>
+          <button class="theme-btn" type="button">🌙</button>
+          <button id="btn-leave" class="btn tiny ghost" type="button">Выйти</button>
+        </header>
+
+        <div id="net-banner" class="banner hidden"></div>
+
+        <div id="lobby-screen" class="content-screen hidden">
+          <div class="panel lobby-panel">
+            <h2>Лобби</h2>
+            <p id="lobby-info" class="muted"></p>
+            <p id="packs-error-lobby" class="error hidden"></p>
+
+            <h3>Игроки</h3>
+            <div id="lobby-players" class="lobby-players"></div>
+
+            <h3>Паки вопросов</h3>
+            <div id="pack-list" class="pack-list"></div>
+
+            <div class="settings-grid">
+              <div>
+                <h3>Сложность</h3>
+                <div id="difficulty-options" class="seg"></div>
+              </div>
+              <div>
+                <h3>Раундов битв</h3>
+                <div class="stepper">
+                  <button
+                    id="rounds-minus"
+                    class="btn"
+                    type="button"
+                    aria-label="Меньше раундов"
+                  >
+                    −
+                  </button>
+                  <input
+                    id="rounds-input"
+                    type="number"
+                    min="1"
+                    max="9"
+                    step="1"
+                    value="5"
+                    inputmode="numeric"
+                    aria-label="Количество раундов битв"
+                  />
+                  <button
+                    id="rounds-plus"
+                    class="btn"
+                    type="button"
+                    aria-label="Больше раундов"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <h3>Таймеры, секунд</h3>
+            <div class="timers-grid">
+              <label class="timer-field">
+                <span>Числовой вопрос</span>
+                <input
+                  id="timer-number"
+                  type="number"
+                  min="5"
+                  max="120"
+                  inputmode="numeric"
+                  value="20"
+                />
+              </label>
+              <label class="timer-field">
+                <span>Вопрос с вариантами</span>
+                <input
+                  id="timer-choice"
+                  type="number"
+                  min="5"
+                  max="120"
+                  inputmode="numeric"
+                  value="15"
+                />
+              </label>
+              <label class="timer-field">
+                <span>Выбор области</span>
+                <input
+                  id="timer-select"
+                  type="number"
+                  min="5"
+                  max="120"
+                  inputmode="numeric"
+                  value="20"
+                />
+              </label>
+            </div>
+
+            <p id="lobby-warning" class="warning hidden"></p>
+            <button id="btn-start" class="btn primary big" type="button">
+              Начать игру
+            </button>
+            <p id="lobby-note" class="muted small"></p>
+          </div>
+        </div>
+
+        <div id="play-screen" class="content-screen hidden">
+          <div class="play-top">
+            <div id="round-info" class="round-info"></div>
+            <div id="scoreboard" class="scoreboard"></div>
+          </div>
+
+          <div class="play-grid">
+            <div class="map-wrap">
+              <div id="map" class="map"></div>
+            </div>
+
+            <div id="play-card" class="play-card">
+              <div class="card-head">
+                <div id="card-title" class="card-title"></div>
+                <div id="timer" class="timer">—</div>
+              </div>
+              <div id="timer-bar" class="timer-bar"><i id="timer-fill"></i></div>
+
+              <div id="select-panel" class="panel-body hidden">
+                <p id="select-text" class="prompt"></p>
+                <p id="select-hint" class="hint left"></p>
+              </div>
+
+              <div id="question-panel" class="panel-body hidden">
+                <p id="question-meta" class="question-meta"></p>
+                <p id="question-text" class="question-text"></p>
+                <div id="choice-options" class="choice-options"></div>
+                <form id="number-form" class="number-form hidden">
+                  <input
+                    id="answer-input"
+                    type="number"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    step="any"
+                    placeholder="Ваш ответ"
+                  />
+                  <span id="answer-unit" class="unit"></span>
+                  <button id="btn-answer" class="btn primary" type="submit">
+                    Ответить
+                  </button>
+                </form>
+                <p id="answer-note" class="hint left"></p>
+              </div>
+
+              <div id="result-panel" class="panel-body hidden">
+                <div id="result-head"></div>
+                <p id="result-answer" class="result-answer"></p>
+                <p id="result-explanation" class="muted small"></p>
+                <div id="result-answers" class="result-answers"></div>
+                <div id="result-outcome" class="result-outcome"></div>
+                <div id="result-scores" class="result-scores"></div>
+                <button id="btn-ready" class="btn primary wide" type="button">
+                  Далее
+                </button>
+                <p id="ready-note" class="hint"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="final-screen" class="content-screen hidden">
+          <div class="panel final-panel">
+            <h2>Итоги партии</h2>
+            <p id="final-winner" class="final-winner"></p>
+            <ol id="final-list" class="final-list"></ol>
+            <div class="row">
+              <button id="btn-rematch" class="btn primary" type="button">
+                Сыграть ещё
+              </button>
+              <button id="btn-to-lobby" class="btn ghost" type="button">
+                В лобби
+              </button>
+            </div>
+            <p id="final-note" class="muted small"></p>
+          </div>
+        </div>
+
+        <div id="pause-overlay" class="overlay-screen hidden">
+          <div class="panel service-panel">
+            <h2 id="pause-title">Пауза</h2>
+            <p id="pause-text" class="muted"></p>
+          </div>
+        </div>
+
+        <div id="service-overlay" class="overlay-screen hidden">
+          <div class="panel service-panel">
+            <h2 id="service-title"></h2>
+            <p id="service-text" class="muted"></p>
+            <button id="btn-service-home" class="btn primary big" type="button">
+              На главную
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>

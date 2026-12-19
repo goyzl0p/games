@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "packs": [
+    {
+      "id": "demo",
+      "title": "Демо-пак",
+      "description": "Небольшой набор вопросов для первой игры и проверки правил.",
+      "lang": "ru",
+      "file": "demo.json",
+      "counts": {
+        "total": 25,
+        "choice": 15,
+        "number": 10
+      },
+      "byDifficulty": {
+        "1": 12,
+        "2": 8,
+        "3": 4,
+        "4": 1
+      }
+    }
+  ]
+}
