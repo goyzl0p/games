@@ -112,7 +112,7 @@ export class HostController {
   initLobby(mapId = GAME.defaultMapId) {
     const packIds = this.catalog.length
       ? this.catalog.map((pack) => pack.id)
-      : ["demo"];
+      : [];
     const settings = defaultSettings(packIds);
     settings.mapId = this.maps.has(mapId) ? mapId : [...this.maps.keys()][0];
     if (this.solo) {
