@@ -673,15 +673,20 @@ function renderQuestion(view) {
   }
 
   let note = "";
+  const opponentId = active.targets.find((id) => id !== meId);
+  const opponent = opponentId ? playerName(state, opponentId) : null;
   if (!isTarget) {
     const waiting = active.targets
       .filter((id) => !active.answered.includes(id))
       .map((id) => playerName(state, id));
     note = waiting.length
-      ? `Отвечают: ${waiting.join(", ")}.`
+      ? `Дуэль: отвечают ${active.targets.map((id) => playerName(state, id)).join(" и ")}.`
       : "Ответы получены.";
   } else if (answered || sentAnswerKey === key) {
-    note = "Ответ принят. Ждём остальных.";
+    const opponentAnswered = opponentId && active.answered.includes(opponentId);
+    if (opponentAnswered) note = "Ответы получены, считаем результат…";
+    else if (opponent) note = `Ответ принят. Ждём ответ: ${opponent}.`;
+    else note = "Ответ принят.";
   } else if (!view.statusOnline) {
     note = "Нет связи с хостом.";
   } else {
@@ -724,12 +729,20 @@ function resultAnswersOrder(view, result) {
       const role = el("span", "answer-role", item.role === "attacker" ? "атака" : "защита");
       const name = el("span", "answer-name", item.name);
       const value = el("b", "answer-value", answer.text);
-      const mark = el("span", "answer-mark", answer.correct ? "✓" : "✗");
-      mark.classList.add(answer.correct ? "ok" : "bad");
+      const mark = el(
+        "span",
+        "answer-mark",
+        answer.correct ? "✓" : answer.skipped ? "—" : "✗"
+      );
+      mark.classList.add(answer.correct ? "ok" : answer.skipped ? "neutral" : "bad");
       const meta = el(
         "span",
         "answer-meta muted small",
-        answer.missed ? "нет ответа" : `${(answer.elapsedMs / 1000).toFixed(1)} с`
+        answer.skipped
+          ? "решение уже принято"
+          : answer.missed
+            ? "нет ответа"
+            : `${(answer.elapsedMs / 1000).toFixed(1)} с`
       );
       row.append(role, name, value, mark, meta);
       box.append(row);
@@ -841,7 +854,9 @@ function renderResult(view) {
   button.disabled = ready;
   button.textContent = ready ? "Ждём остальных…" : "Далее";
   const online = state.players.filter((player) => player.online).length;
-  $("ready-note").textContent = `Готовы: ${active.ready.length}/${online} · Экран закроется сам через несколько секунд.`;
+  $("ready-note").textContent = view.isHost
+    ? `Готовы: ${active.ready.length}/${online} · Хост может продолжить сразу.`
+    : `Готовы: ${active.ready.length}/${online} · Экран закроется сам через несколько секунд.`;
 }
 
 function renderPlay(view) {

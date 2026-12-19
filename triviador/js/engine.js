@@ -407,6 +407,23 @@ export class Engine {
     }
     const elapsedMs = Math.max(0, Math.min(active.durationMs, at - active.startedAt));
     active.answers[playerId] = { value, elapsedMs, missed: false };
+    if (
+      active.purpose === "duel" &&
+      state.attack &&
+      playerId === state.attack.attackerId &&
+      !this.answerCorrect(question, active.answers[playerId])
+    ) {
+      if (!active.answers[state.attack.defenderId]) {
+        active.answers[state.attack.defenderId] = {
+          value: null,
+          elapsedMs: 0,
+          missed: true,
+          reason: "skipped",
+        };
+      }
+      this.finalizeQuestion(at);
+      return true;
+    }
     if (active.targets.every((id) => active.answers[id])) {
       this.finalizeQuestion(at);
     }
@@ -437,20 +454,30 @@ export class Engine {
   answerEntry(playerId, answer, question) {
     const player = this.player(playerId);
     const missed = !answer || answer.missed;
+    const skipped = answer?.reason === "skipped";
     const entry = {
       playerId,
       name: player?.name || "Игрок",
       color: player?.color || "#888",
       missed,
+      skipped,
       elapsedMs: answer?.elapsedMs ?? 0,
       correct: this.answerCorrect(question, answer),
       value: missed ? null : answer.value,
     };
     if (question.type === "choice") {
-      entry.text = missed ? "Нет ответа" : question.options[answer.value] || "—";
+      entry.text = skipped
+        ? "Не требовался"
+        : missed
+          ? "Нет ответа"
+          : question.options[answer.value] || "—";
       entry.optionIndex = missed ? null : answer.value;
     } else {
-      entry.text = missed ? "Нет ответа" : formatAnswer(answer.value, question.unit);
+      entry.text = skipped
+        ? "Не требовался"
+        : missed
+          ? "Нет ответа"
+          : formatAnswer(answer.value, question.unit);
       entry.distance = missed ? null : Math.abs(Number(answer.value) - Number(question.answer));
     }
     return entry;
@@ -528,7 +555,8 @@ export class Engine {
     const active = state.active;
     if (!active.ready.includes(playerId)) active.ready.push(playerId);
     const online = state.players.filter((player) => player.online).map((player) => player.id);
-    if (online.length && online.every((id) => active.ready.includes(id))) {
+    const hostReady = playerId === state.hostId;
+    if (hostReady || (online.length && online.every((id) => active.ready.includes(id)))) {
       const pending = state.pending;
       state.pending = null;
       this.clearBotPlans();
@@ -925,7 +953,21 @@ export class Engine {
           missed: true,
           reason: "offline",
         };
-        if (state.active.targets.every((id) => state.active.answers[id])) {
+        const active = state.active;
+        if (
+          active.purpose === "duel" &&
+          state.attack &&
+          playerId === state.attack.attackerId &&
+          !active.answers[state.attack.defenderId]
+        ) {
+          active.answers[state.attack.defenderId] = {
+            value: null,
+            elapsedMs: 0,
+            missed: true,
+            reason: "skipped",
+          };
+        }
+        if (active.targets.every((id) => active.answers[id])) {
           this.finalizeQuestion(now);
         }
       }

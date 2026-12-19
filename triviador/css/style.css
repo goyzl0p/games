@@ -823,6 +823,11 @@ html[data-theme="dark"] {
   font-weight: 700;
 }
 
+.answer-mark.neutral {
+  color: var(--muted);
+  font-weight: 700;
+}
+
 .answer-meta {
   flex: 0 0 auto;
 }
