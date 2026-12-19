@@ -4,7 +4,11 @@ export const GAME = {
   id: "triviador",
   title: "Тривиадор",
   channelPrefix: "triviador",
-  mapFile: "./maps/classic.json",
+  maps: [
+    { id: "classic", title: "Остров", file: "./maps/classic.json" },
+    { id: "valley", title: "Долина", file: "./maps/valley.json" },
+  ],
+  defaultMapId: "classic",
   minPlayers: 2,
   maxPlayers: 4,
   defaultPlayers: 3,
@@ -37,6 +41,7 @@ export function defaultSettings(packIds = []) {
   return {
     packIds: packIds.slice(),
     difficulty: "mix",
+    mapId: GAME.defaultMapId,
     battleRounds: GAME.battleRounds,
     timers: { ...GAME.timers },
   };
@@ -53,6 +58,10 @@ export function normalizeSettings(input, fallbackPackIds = []) {
   )
     ? source.difficulty
     : "mix";
+  const mapId =
+    typeof source.mapId === "string" && source.mapId.trim()
+      ? source.mapId.trim()
+      : GAME.defaultMapId;
   const rounds = Number(source.battleRounds);
   const battleRounds = Number.isFinite(rounds)
     ? Math.min(9, Math.max(1, Math.round(rounds)))
@@ -66,6 +75,7 @@ export function normalizeSettings(input, fallbackPackIds = []) {
   return {
     packIds,
     difficulty,
+    mapId,
     battleRounds,
     timers: {
       number: clampTimer(timers.number, GAME.timers.number),

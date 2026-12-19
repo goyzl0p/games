@@ -10,6 +10,9 @@ body {
 :root {
   --empty-region: #e7e5e0;
   --map-line: #ffffff;
+  --map-sea: #e6eef2;
+  --map-land: #dedbd5;
+  --map-coast: #9db3bf;
   --gold: #b7791f;
   --ok-soft: #e9f7ef;
   --bad-soft: #fdecea;
@@ -18,6 +21,9 @@ body {
 html[data-theme="dark"] {
   --empty-region: #2a2a2a;
   --map-line: #1b1b1b;
+  --map-sea: #182127;
+  --map-land: #262626;
+  --map-coast: #3d4d57;
   --gold: #f1c453;
   --ok-soft: #1c3327;
   --bad-soft: #3a2020;
@@ -216,6 +222,10 @@ html[data-theme="dark"] {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  margin-bottom: 16px;
+}
+
+.map-options {
   margin-bottom: 16px;
 }
 
@@ -468,6 +478,43 @@ html[data-theme="dark"] {
   display: block;
   width: 100%;
   height: auto;
+  border-radius: 10px;
+}
+
+.map-sea {
+  fill: var(--map-sea);
+}
+
+.map-outline {
+  fill: var(--map-land);
+  stroke: var(--map-coast);
+  stroke-width: 9;
+  stroke-linejoin: round;
+}
+
+.map-compass {
+  opacity: 0.75;
+}
+
+.compass-ring {
+  fill: var(--card);
+  stroke: var(--map-coast);
+  stroke-width: 2;
+}
+
+.compass-needle {
+  fill: var(--text);
+}
+
+.compass-cross {
+  fill: var(--map-coast);
+}
+
+.compass-n {
+  font-family: "Rubik", sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  fill: var(--muted);
 }
 
 .region-path {
@@ -489,17 +536,16 @@ html[data-theme="dark"] {
 
 .region-path.valid {
   stroke: var(--text);
-  stroke-width: 4;
-  stroke-dasharray: 8 5;
+  stroke-width: 3.5;
 }
 
 .region-path.can-pick {
   cursor: pointer;
-  filter: brightness(1.08);
+  filter: brightness(1.06);
 }
 
 .region-path.can-pick:hover {
-  opacity: 0.85;
+  filter: brightness(1.16);
 }
 
 .map-labels {

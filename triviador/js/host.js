@@ -1,12 +1,7 @@
 // Host side of a room. The host owns the engine, questions, timers and snapshots.
 // Clients only send intents: answer, pick, ready.
 
-import {
-  Engine,
-  QuestionDeck,
-  computePlan,
-  validateMap,
-} from "./engine.js";
+import { Engine, QuestionDeck, computePlan } from "./engine.js";
 import { GAME, defaultSettings, normalizeSettings } from "./config.js";
 
 const HOST_STORE_PREFIX = "triviador:host:";
@@ -43,7 +38,7 @@ export class HostController {
   constructor({
     code,
     me,
-    map,
+    maps,
     packs,
     manifest,
     send,
@@ -54,7 +49,7 @@ export class HostController {
   }) {
     this.code = code;
     this.me = me;
-    this.map = validateMap(map);
+    this.maps = maps;
     this.send = send;
     this.deliver = deliver;
     this.sessionStore = sessionStore;
@@ -66,46 +61,60 @@ export class HostController {
     this.deck = new QuestionDeck(buildDeckQuestions(packs), this.rng);
     this.loop = null;
     this.lastPublished = 0;
+    const initialId =
+      saved?.state?.settings?.mapId ||
+      (this.maps.has(GAME.defaultMapId)
+        ? GAME.defaultMapId
+        : [...this.maps.keys()][0]);
+    const initialMap = this.maps.get(initialId) || [...this.maps.values()][0];
+    if (!initialMap) throw new Error("Нет карт.");
+    this.initialMapId = initialId;
 
     if (saved && saved.state) {
       this.engine = new Engine({
-        map: this.map,
+        map: initialMap,
         hostId: me.id,
         rng: this.rng,
         state: saved.state,
         questionSource: (type, used, settings) =>
           this.deck.draw(type, settings, used),
-        availableCount: (type, used, settings) =>
-          this.deck.available(type, settings, used),
       });
       this.engine.restoreTiming(Date.now(), saved);
     } else {
       this.engine = new Engine({
-        map: this.map,
+        map: initialMap,
         hostId: me.id,
         rng: this.rng,
         questionSource: (type, used, settings) =>
           this.deck.draw(type, settings, used),
-        availableCount: (type, used, settings) =>
-          this.deck.available(type, settings, used),
       });
-      this.initLobby();
+      this.initLobby(initialId);
     }
+  }
+
+  currentMap() {
+    const id = this.engine?.state?.settings?.mapId || this.initialMapId;
+    return (
+      this.maps.get(id) ||
+      this.maps.get(GAME.defaultMapId) ||
+      [...this.maps.values()][0]
+    );
   }
 
   emptyTerritories() {
     const territories = {};
-    for (const region of this.map.regions) {
+    for (const region of this.currentMap().regions) {
       territories[region.id] = { owner: null, capital: false, lives: 0 };
     }
     return territories;
   }
 
-  initLobby() {
+  initLobby(mapId = GAME.defaultMapId) {
     const packIds = this.catalog.length
       ? this.catalog.map((pack) => pack.id)
       : ["demo"];
     const settings = defaultSettings(packIds);
+    settings.mapId = this.maps.has(mapId) ? mapId : [...this.maps.keys()][0];
     if (this.solo) {
       const players = [
         {
@@ -188,7 +197,7 @@ export class HostController {
   }
 
   targetPlayers() {
-    return Number(this.map.players) || GAME.defaultPlayers;
+    return Number(this.currentMap().players) || GAME.defaultPlayers;
   }
 
   state() {
@@ -197,15 +206,12 @@ export class HostController {
 
   checkAvailability(settings = this.state()?.settings) {
     const plan = computePlan(
-      this.map.regions.length,
+      this.currentMap().regions.length,
       this.targetPlayers(),
       settings?.battleRounds || GAME.battleRounds
     );
     const counts = this.deck.counts(settings);
     const missing = [];
-    if (counts.number < plan.number) {
-      missing.push(`числовых вопросов: нужно ${plan.number}, есть ${counts.number}`);
-    }
     if (counts.choice < plan.choice) {
       missing.push(`вопросов с вариантами: нужно ${plan.choice}, есть ${counts.choice}`);
     }
@@ -385,7 +391,14 @@ export class HostController {
       ...patch,
       timers: { ...state.settings.timers, ...(patch?.timers || {}) },
     };
-    state.settings = normalizeSettings(merged, state.settings.packIds);
+    const next = normalizeSettings(merged, state.settings.packIds);
+    if (!this.maps.has(next.mapId)) {
+      next.mapId = this.maps.has(GAME.defaultMapId)
+        ? GAME.defaultMapId
+        : [...this.maps.keys()][0];
+    }
+    state.settings = next;
+    this.engine.setMap(this.currentMap());
     this.publish(true);
   }
 
@@ -397,6 +410,7 @@ export class HostController {
     const allOnline = state.players.every((player) => player.online || player.bot);
     if (state.players.length !== this.targetPlayers() || !allOnline) return;
     this.engine.clearBotPlans();
+    this.engine.setMap(this.currentMap());
     this.engine.startMatch({
       players: state.players,
       settings: state.settings,
@@ -411,6 +425,7 @@ export class HostController {
     const players = state.players;
     const settings = state.settings;
     this.engine.clearBotPlans();
+    this.engine.setMap(this.currentMap());
     this.engine.startMatch({ players, settings, now: Date.now() });
     this.publish(true);
   }

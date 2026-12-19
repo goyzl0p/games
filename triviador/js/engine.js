@@ -71,14 +71,13 @@ export function validateMap(map) {
 export function computePlan(regionCount, playerCount, battleRounds) {
   const free = Math.max(0, regionCount - playerCount);
   const expansionRounds = Math.ceil(free / playerCount);
-  const number = 1 + expansionRounds + battleRounds;
   const choice = battleRounds * playerCount;
   return {
     free,
     expansionRounds,
-    number,
+    number: 0,
+    numberForTiebreaks: choice,
     choice,
-    numberWithTiebreaks: number + choice,
   };
 }
 
@@ -177,7 +176,6 @@ export class Engine {
     hostId,
     rng = Math.random,
     questionSource,
-    availableCount = null,
     state = null,
     rules = {},
   }) {
@@ -186,7 +184,6 @@ export class Engine {
     this.hostId = hostId || null;
     this.rng = rng;
     this.questionSource = questionSource;
-    this.availableCount = availableCount;
     this.rules = {
       capitalLives: GAME.capitalLives,
       regionPoints: GAME.regionPoints,
@@ -200,6 +197,18 @@ export class Engine {
       if (!this.state.hostId && this.hostId) this.state.hostId = this.hostId;
     } else {
       this.state = null;
+    }
+  }
+
+  setMap(map) {
+    this.map = validateMap(map);
+    this.mapIndex = new Map(map.regions.map((region) => [region.id, region]));
+    if (this.state && this.state.phase === "lobby") {
+      const territories = {};
+      for (const region of this.map.regions) {
+        territories[region.id] = { owner: null, capital: false, lives: 0 };
+      }
+      this.state.territories = territories;
     }
   }
 
@@ -307,7 +316,7 @@ export class Engine {
     this.botPlans.clear();
     this.state = {
       version: 1,
-      phase: "question",
+      phase: "select",
       hostId: this.hostId || cleanPlayers[0].id,
       players: cleanPlayers,
       settings: cleanSettings,
@@ -316,17 +325,13 @@ export class Engine {
       correctCounts: zeroMap(cleanPlayers.map((player) => player.id)),
       round: 0,
       expansionRound: 0,
-      turnOrder: [],
+      turnOrder: cleanPlayers.map((player) => player.id),
       turnIndex: 0,
       attack: null,
       pending: null,
       active: null,
     };
-    this.startQuestion("capitals", {
-      now,
-      targets: cleanPlayers.map((player) => player.id),
-      type: "number",
-    });
+    this.startCapitalPick(now);
     return this.state;
   }
 
@@ -490,30 +495,6 @@ export class Engine {
       }
     }
 
-    if (active.purpose === "capitals" || active.purpose === "expand_order" || active.purpose === "battle_order") {
-      const ranking = this.numericRanking(question, active);
-      state.turnOrder = ranking;
-      state.turnIndex = 0;
-      const result = {
-        kind: "order",
-        purpose: active.purpose,
-        question: this.revealQuestion(question),
-        correctText: question.correctText,
-        explanation: question.explanation,
-        answers: active.targets.map((id) => this.answerEntry(id, active.answers[id], question)),
-        ranking: ranking.slice(),
-        scoreChanges: zeroMap(this.playerIds()),
-      };
-      const pending =
-        active.purpose === "capitals"
-          ? { type: "capitals_pick" }
-          : active.purpose === "expand_order"
-            ? { type: "expand_pick" }
-            : { type: "battle_attack" };
-      this.enterReveal(result, pending, now);
-      return;
-    }
-
     if (active.purpose === "duel") {
       this.finalizeDuel(active, now);
       return;
@@ -560,6 +541,7 @@ export class Engine {
 
   startSelectPhase(purpose, pickerId, options, now) {
     const durationMs = this.timerMs("select");
+    const picker = this.player(pickerId);
     this.clearBotPlans();
     this.state.phase = "select";
     this.state.active = {
@@ -567,7 +549,7 @@ export class Engine {
       pickerId,
       options: options.slice(),
       startedAt: now,
-      deadline: now + durationMs,
+      deadline: picker && !picker.online ? now : now + durationMs,
       durationMs,
     };
     this.scheduleBots(now);
@@ -607,7 +589,7 @@ export class Engine {
       if (state.turnIndex < state.turnOrder.length && this.freeRegions().length) {
         this.startCapitalPick(now);
       } else {
-        this.startExpansionQuestion(now);
+        this.startExpansionRound(now);
       }
       return;
     }
@@ -620,7 +602,7 @@ export class Engine {
       } else if (state.turnIndex < state.turnOrder.length) {
         this.startExpandPick(now);
       } else {
-        this.startExpansionQuestion(now);
+        this.startExpansionRound(now);
       }
       return;
     }
@@ -645,29 +627,27 @@ export class Engine {
   startCapitalPick(now) {
     const free = this.freeRegions();
     if (!free.length) {
-      this.startExpansionQuestion(now);
+      this.startExpansionRound(now);
       return;
     }
     if (this.state.turnIndex >= this.state.turnOrder.length) {
-      this.startExpansionQuestion(now);
+      this.startExpansionRound(now);
       return;
     }
     const pickerId = this.state.turnOrder[this.state.turnIndex];
     this.startSelectPhase("capital", pickerId, free, now);
   }
 
-  startExpansionQuestion(now) {
+  startExpansionRound(now) {
     const free = this.freeRegions();
     if (!free.length) {
       this.startBattle(now);
       return;
     }
     this.state.expansionRound += 1;
-    this.startQuestion("expand_order", {
-      now,
-      targets: this.playerIds(),
-      type: "number",
-    });
+    this.state.turnOrder = this.playerIds();
+    this.state.turnIndex = 0;
+    this.startExpandPick(now);
   }
 
   startExpandPick(now) {
@@ -677,7 +657,7 @@ export class Engine {
       return;
     }
     if (this.state.turnIndex >= this.state.turnOrder.length) {
-      this.startExpansionQuestion(now);
+      this.startExpansionRound(now);
       return;
     }
     const pickerId = this.state.turnOrder[this.state.turnIndex];
@@ -688,16 +668,16 @@ export class Engine {
   // --- flow: battles ---
 
   startBattle(now) {
-    if (this.state.round < 1) this.state.round = 1;
-    this.startBattleQuestion(now);
+    this.state.round = 1;
+    this.startBattleRound(now);
   }
 
-  startBattleQuestion(now) {
-    this.startQuestion("battle_order", {
-      now,
-      targets: this.playerIds(),
-      type: "number",
-    });
+  startBattleRound(now) {
+    const base = this.playerIds();
+    const offset = (this.state.round - 1) % base.length;
+    this.state.turnOrder = [...base.slice(offset), ...base.slice(0, offset)];
+    this.state.turnIndex = 0;
+    this.startBattleAttack(now);
   }
 
   startBattleAttack(now) {
@@ -716,7 +696,7 @@ export class Engine {
       return;
     }
     state.round += 1;
-    this.startBattleQuestion(now);
+    this.startBattleRound(now);
   }
 
   startDuelQuestion(now) {
@@ -747,15 +727,7 @@ export class Engine {
 
     if (attackerCorrect && defenderCorrect) {
       const used = new Set(state.usedQuestions);
-      let allowTiebreak = true;
-      if (typeof this.availableCount === "function") {
-        const available = this.availableCount("number", used, state.settings);
-        const reserve = Math.max(0, state.settings.battleRounds - state.round);
-        allowTiebreak = available > reserve;
-      }
-      const tiebreak = allowTiebreak
-        ? this.questionSource("number", used, state.settings)
-        : null;
+      const tiebreak = this.questionSource("number", used, state.settings);
       if (tiebreak) {
         this.startQuestionWith(
           "tiebreak",
@@ -895,20 +867,6 @@ export class Engine {
 
   runPending(pending, now) {
     if (!pending) return;
-    if (pending.type === "capitals_pick") {
-      this.state.turnIndex = 0;
-      this.startCapitalPick(now);
-      return;
-    }
-    if (pending.type === "expand_pick") {
-      this.startExpandPick(now);
-      return;
-    }
-    if (pending.type === "battle_attack") {
-      this.state.turnIndex = 0;
-      this.startBattleAttack(now);
-      return;
-    }
     if (pending.type === "after_attack") {
       this.state.attack = null;
       this.state.turnIndex += 1;
@@ -1159,6 +1117,7 @@ export class Engine {
         online: player.online,
       })),
       settings: copy(state.settings),
+      mapId: state.settings.mapId || null,
       rules: copy(this.rules),
       territories: copy(state.territories),
       scores: summary.scores,
@@ -1169,6 +1128,14 @@ export class Engine {
       expansionRound: state.expansionRound,
       turnOrder: state.turnOrder.slice(),
       turnIndex: state.turnIndex,
+      attack: state.attack
+        ? {
+            attackerId: state.attack.attackerId,
+            defenderId: state.attack.defenderId,
+            regionId: state.attack.regionId,
+            regionName: this.regionName(state.attack.regionId),
+          }
+        : null,
       active,
       serverNow: now,
     };

@@ -54,7 +54,7 @@ assert(mapFailed, "несимметричная карта должна откл
 // Plan for 15 regions, 3 players, 5 battle rounds.
 const plan = computePlan(map.regions.length, 3, 5);
 assert(plan.expansionRounds === 4, "ожидалось 4 раунда расширения");
-assert(plan.number === 10, "ожидалось 10 числовых вопросов");
+assert(plan.number === 0, "числовые вопросы теперь только для тай-брейков");
 assert(plan.choice === 15, "ожидалось 15 вопросов с вариантами");
 
 // Fixture questions for the bots run.
@@ -146,7 +146,7 @@ assert(
   usedUnique.size === engine.state.usedQuestions.length,
   "в партии есть повтор вопросов"
 );
-assert(engine.state.usedQuestions.length >= plan.number + plan.choice, "использовано мало вопросов");
+assert(engine.state.usedQuestions.length >= plan.choice, "использовано мало вопросов");
 const totalScore = Object.values(snapshot.scores).reduce((sum, value) => sum + value, 0);
 assert(totalScore === 3 * 500 + 12 * 100, "сумма очков должна быть постоянной");
 
@@ -166,14 +166,30 @@ engine2.startMatch({
     { id: "b", name: "Борис", joinedAt: 2 },
     { id: "c", name: "Вера", joinedAt: 3 },
   ],
-  settings,
+  settings: { ...settings, battleRounds: 1 },
   now: 1000,
 });
-engine2.submitAnswer("a", 12, 1200);
-engine2.setOnline("b", false, 1300);
-const privateState = engine2.state;
-assert(privateState.active.answers.b.missed === true, "нет ответа отключённого игрока");
-engine2.setOnline("b", true, 1400);
+let now2 = 1000;
+let guard = 0;
+while (engine2.state.phase !== "question" && guard < 500) {
+  if (engine2.state.phase === "select") {
+    const active = engine2.state.active;
+    engine2.submitPick(active.pickerId, active.options[0], now2);
+  }
+  now2 += 100;
+  engine2.tick(now2);
+  guard += 1;
+}
+assert(engine2.state.phase === "question", "дуэль не началась");
+const targets = engine2.state.active.targets;
+const attackerId = targets[0];
+const defenderId = targets[1];
+engine2.submitAnswer(attackerId, 0, now2 + 100);
+engine2.setOnline(defenderId, false, now2 + 200);
+const duelResult = engine2.state.active.result;
+const missedEntry = duelResult.answers.find((item) => item.playerId === defenderId);
+assert(missedEntry?.answer?.missed === true, "нет ответа отключённого игрока");
+engine2.setOnline(defenderId, true, now2 + 300);
 
 // prepareQuestion shuffles options but keeps the right answer.
 const rng3 = lcg(3);

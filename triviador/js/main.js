@@ -100,7 +100,7 @@ let supabase = null;
 let net = null;
 let host = null;
 let game = null;
-let map = null;
+let maps = new Map();
 let presence = [];
 let roomCode = "";
 let connStatus = "connecting";
@@ -125,13 +125,20 @@ function persistName(name) {
   } catch {}
 }
 
-async function ensureMap() {
-  if (map) return map;
-  const response = await fetch(GAME.mapFile, { cache: "no-store" });
-  if (!response.ok) throw new Error("map");
-  const raw = await response.json();
-  map = validateMap(raw);
-  return map;
+async function loadMaps() {
+  if (maps.size) return maps;
+  for (const item of GAME.maps) {
+    const response = await fetch(item.file, { cache: "no-store" });
+    if (!response.ok) throw new Error(`Не удалось прочитать карту ${item.file}.`);
+    const raw = await response.json();
+    const mapData = validateMap(raw);
+    maps.set(mapData.id, mapData);
+  }
+  return maps;
+}
+
+function defaultMap() {
+  return maps.get(GAME.defaultMapId) || [...maps.values()][0] || null;
 }
 
 async function loadHostPacks() {
@@ -198,7 +205,7 @@ function createHost({ code, solo = false, saved = null, packsInfo }) {
   host = new HostController({
     code,
     me,
-    map,
+    maps,
     packs: packsInfo.packs,
     manifest: packsInfo.manifest,
     solo,
@@ -236,7 +243,7 @@ async function startSolo(name) {
   history.replaceState(null, "", "?solo");
   renderNow();
   try {
-    await ensureMap();
+    if (!maps.size) await loadMaps();
     const packsInfo = await loadHostPacks();
     catalog = packsInfo.catalog;
     createHost({ code: "SOLO", solo: true, packsInfo });
@@ -303,7 +310,7 @@ async function startRoom(code, name, { creating = false } = {}) {
   const stored = creating ? null : readHostStore(code);
   if (creating || stored) {
     try {
-      await ensureMap();
+      if (!maps.size) await loadMaps();
       const packsInfo = await loadHostPacks();
       if (roomCode !== code || !net) {
         starting = false;
@@ -423,6 +430,11 @@ function pausedInfo(hostMissing) {
   };
 }
 
+function selectedMap() {
+  const id = game?.settings?.mapId || GAME.defaultMapId;
+  return maps.get(id) || defaultMap();
+}
+
 function buildView() {
   const online = soloMode || connStatus === "online";
   return {
@@ -442,7 +454,14 @@ function buildView() {
     catalog,
     packsError,
     check: game?.check || (host ? host.checkAvailability() : null),
-    mapPlayers: map?.players || GAME.defaultPlayers,
+    map: selectedMap(),
+    mapOptions: [...maps.values()].map((item) => ({
+      id: item.id,
+      name: item.name,
+      players: item.players,
+      regions: item.regions.length,
+    })),
+    mapPlayers: selectedMap()?.players || GAME.defaultPlayers,
   };
 }
 
@@ -608,11 +627,11 @@ async function init() {
   initTheme();
   if (CONFIG_OK) supabase = createSupabase();
   try {
-    await ensureMap();
+    await loadMaps();
   } catch (error) {
     console.error(error);
   }
-  initUi({ map, handlers: actions });
+  initUi({ map: defaultMap(), handlers: actions });
   document.getElementById("nickname").value = me.name;
 
   const params = new URLSearchParams(location.search);

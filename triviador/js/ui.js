@@ -49,6 +49,19 @@ function buildMap() {
     role: "img",
     "aria-label": mapData.name || "Карта",
   });
+  svg.append(
+    svgEl("rect", {
+      class: "map-sea",
+      x: 0,
+      y: 0,
+      width: 800,
+      height: 600,
+      rx: 28,
+    })
+  );
+  if (mapData.outline) {
+    svg.append(svgEl("path", { class: "map-outline", d: mapData.outline }));
+  }
   const pathsLayer = svgEl("g", { class: "map-paths" });
   const pathMap = new Map();
   for (const region of mapData.regions) {
@@ -100,6 +113,19 @@ function buildMap() {
     regionRefs.set(region.id, refs);
   }
   svg.append(labelsLayer);
+  const compass = svgEl("g", {
+    class: "map-compass",
+    transform: "translate(742 68)",
+  });
+  compass.append(
+    svgEl("circle", { r: 24, class: "compass-ring" }),
+    svgEl("path", { d: "M 0 -19 L 5 0 L 0 19 L -5 0 Z", class: "compass-needle" }),
+    svgEl("path", { d: "M -19 0 L 0 5 L 19 0 L 0 -5 Z", class: "compass-cross" })
+  );
+  const north = svgEl("text", { x: 0, y: -30, class: "compass-n", "text-anchor": "middle" });
+  north.textContent = "N";
+  compass.append(north);
+  svg.append(compass);
   host.append(svg);
 
   svg.addEventListener("click", (event) => {
@@ -401,6 +427,17 @@ function renderLobby(view) {
   renderPackList(view);
 
   const settings = state?.settings;
+  const mapBox = $("map-options");
+  mapBox.replaceChildren();
+  for (const item of view.mapOptions || []) {
+    const button = el("button", "seg-btn", `${item.name} · ${item.regions}`);
+    button.type = "button";
+    button.classList.toggle("active", settings?.mapId === item.id);
+    button.disabled = !hostMode;
+    button.addEventListener("click", () => actions.onSettings({ mapId: item.id }));
+    mapBox.append(button);
+  }
+
   const difficultyBox = $("difficulty-options");
   difficultyBox.replaceChildren();
   for (const [key, item] of Object.entries(GAME.difficulty)) {
@@ -557,10 +594,11 @@ function renderSelect(view) {
       ? "Выберите свободную область для своей столицы."
       : `${picker} выбирает столицу.`;
   } else if (active.purpose === "expand") {
-    title = "Расширение";
+    title = "Захват земли";
     text = isMe
       ? "Выберите свободную область рядом со своей территорией."
-      : `${picker} расширяет территорию.`;
+      : `${picker} захватывает свободную область.`;
+    hint = isMe ? "Если рядом свободных нет, можно взять любую." : "";
   } else if (active.purpose === "attack") {
     title = "Атака";
     text = isMe
@@ -583,11 +621,9 @@ function renderQuestion(view) {
     lastQuestionKey = key;
     $("answer-input").value = "";
   }
+  const region = state.attack?.regionName ? ` · ${state.attack.regionName}` : "";
   const captions = {
-    capitals: "Вопрос за столицы",
-    expand_order: `Порядок расширения · раунд ${state.expansionRound}`,
-    battle_order: `Порядок хода · раунд ${state.round}`,
-    duel: `Дуэль · ${playerName(state, active.targets[0])} атакует ${playerName(
+    duel: `Дуэль${region} · ${playerName(state, active.targets[0])} атакует ${playerName(
       state,
       active.targets[1]
     )}`,
@@ -815,7 +851,7 @@ function renderPlay(view) {
     state.round > 0
       ? `Раунд ${state.round}/${state.settings.battleRounds} · Битвы`
       : state.expansionRound > 0
-        ? `Расширение ${state.expansionRound} · Столицы выбраны`
+        ? `Захват земель · раунд ${state.expansionRound}`
         : "Выбор столиц";
   $("card-title").textContent = "";
   $("select-panel").classList.add("hidden");
@@ -894,6 +930,10 @@ function renderOverlays(view) {
 export function render(view) {
   if (!actions) return;
   lastView = view;
+  if (view.map && view.map.id !== mapData?.id) {
+    mapData = view.map;
+    buildMap();
+  }
   renderJoin(view);
   if (!view.inRoom) return;
   renderTopbar(view);
