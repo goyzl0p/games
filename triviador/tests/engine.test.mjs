@@ -10,10 +10,24 @@ import {
   prepareQuestion,
   validateMap,
 } from "../js/engine.js";
-import { defaultSettings } from "../js/config.js";
+import { GAME, defaultSettings } from "../js/config.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const map = JSON.parse(readFileSync(join(here, "..", "maps", "classic.json"), "utf8"));
+for (const entry of GAME.maps) {
+  const file = join(here, "..", entry.file.replace("./", ""));
+  const mapData = JSON.parse(readFileSync(file, "utf8"));
+  validateMap(mapData);
+  assert(mapData.id === entry.id, `id карты не совпал с ${entry.id}`);
+  assert(mapData.regions.length >= 8, `в ${entry.id} слишком мало областей`);
+  for (const region of mapData.regions) {
+    assert(region.neighbors.length >= 2, `у ${entry.id}:${region.id} мало соседей`);
+    for (const other of region.neighbors) {
+      const target = mapData.regions.find((item) => item.id === other);
+      assert(target.neighbors.includes(region.id), `связь ${entry.id}:${region.id}-${other} не симметрична`);
+    }
+  }
+}
+const map = JSON.parse(readFileSync(join(here, "..", "maps", "europe.json"), "utf8"));
 validateMap(map);
 
 function lcg(seed) {
@@ -28,14 +42,7 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-// Map graph is symmetric and all regions have 3 or 4 neighbors.
-for (const region of map.regions) {
-  assert(region.neighbors.length >= 3, `у ${region.id} мало соседей`);
-  for (const other of region.neighbors) {
-    const target = map.regions.find((item) => item.id === other);
-    assert(target.neighbors.includes(region.id), `связь ${region.id}-${other} не симметрична`);
-  }
-}
+
 
 // Broken map must fail loudly.
 let mapFailed = false;

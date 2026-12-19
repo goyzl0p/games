@@ -77,6 +77,16 @@ function buildMap() {
   for (const region of mapData.regions) {
     const refs = {};
     refs.path = pathMap.get(region.id);
+    const hitWidth = region.name.length * 9 + 14;
+    refs.hit = svgEl("rect", {
+      x: region.labelX - hitWidth / 2,
+      y: region.labelY - 16,
+      width: hitWidth,
+      height: 26,
+      rx: 6,
+      class: "label-hit",
+      "data-region": region.id,
+    });
     refs.name = svgEl("text", {
       x: region.labelX,
       y: region.labelY - 8,
@@ -109,7 +119,7 @@ function buildMap() {
       class: "region-lives",
       "text-anchor": "middle",
     });
-    labelsLayer.append(refs.name, refs.star, refs.circle, refs.initial, refs.lives);
+    labelsLayer.append(refs.hit, refs.name, refs.star, refs.circle, refs.initial, refs.lives);
     regionRefs.set(region.id, refs);
   }
   svg.append(labelsLayer);
@@ -255,6 +265,12 @@ export function initUi({ map, handlers }) {
     else if (!$("join-code-row").classList.contains("hidden")) $("btn-join").click();
     else $("btn-create").click();
   });
+
+  for (const id of ["map-select"]) {
+    $(id).addEventListener("change", (event) => {
+      actions.onSettings({ mapId: event.target.value });
+    });
+  }
 
   $("btn-copy").addEventListener("click", () => actions.onCopy());
   $("btn-leave").addEventListener("click", () => actions.onLeave());
@@ -427,16 +443,19 @@ function renderLobby(view) {
   renderPackList(view);
 
   const settings = state?.settings;
-  const mapBox = $("map-options");
-  mapBox.replaceChildren();
-  for (const item of view.mapOptions || []) {
-    const button = el("button", "seg-btn", `${item.name} · ${item.regions}`);
-    button.type = "button";
-    button.classList.toggle("active", settings?.mapId === item.id);
-    button.disabled = !hostMode;
-    button.addEventListener("click", () => actions.onSettings({ mapId: item.id }));
-    mapBox.append(button);
+  const mapSelect = $("map-select");
+  const mapSignature = (view.mapOptions || []).map((item) => item.id).join(",");
+  if (mapSelect.dataset.signature !== mapSignature) {
+    mapSelect.dataset.signature = mapSignature;
+    mapSelect.replaceChildren();
+    for (const item of view.mapOptions || []) {
+      const option = el("option", "", `${item.name} · ${item.regions} обл.`);
+      option.value = item.id;
+      mapSelect.append(option);
+    }
   }
+  mapSelect.value = settings?.mapId || mapSelect.options[0]?.value || "";
+  mapSelect.disabled = !hostMode;
 
   const difficultyBox = $("difficulty-options");
   difficultyBox.replaceChildren();
@@ -552,9 +571,11 @@ function renderMap(view) {
     if (owner) refs.path.style.setProperty("--region-fill", owner.color);
     else refs.path.style.removeProperty("--region-fill");
     const valid = validOptions.has(region.id);
+    const pickable = valid && canPick && !alreadySent;
     refs.path.classList.toggle("capital", !!cell.capital && !!cell.owner);
     refs.path.classList.toggle("valid", valid);
-    refs.path.classList.toggle("can-pick", valid && canPick && !alreadySent);
+    refs.path.classList.toggle("can-pick", pickable);
+    refs.hit.classList.toggle("can-pick", pickable);
     refs.path.classList.toggle("mine", cell.owner === meId);
     refs.path.setAttribute(
       "aria-label",
